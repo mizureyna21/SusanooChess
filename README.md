@@ -252,4 +252,4 @@ Ekstensi ini membundel **Stockfish** (https://stockfishchess.org) yang juga berl
 
 ---
 
-**Version**: Susanoo Chess v2.1.0
+**Version**: Susanoo Chess v2.2.0
