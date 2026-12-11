@@ -5,7 +5,7 @@
 // this is the last file loaded (see manifest.json content_scripts
 // order). by the time this runs, all other modules are ready:
 //   state.js → board.js → drawing.js → evalbar.js → accuracy.js →
-//   engine.js → autoplay.js → widget.js
+//   opening.js → engine.js → autoplay.js → widget.js
 //
 // this file does three things:
 //   1. runs the monitor loop (polls the board every 100ms)
@@ -94,6 +94,7 @@
                 T.recommendedFen = null;
                 T.analyzedFen = null;
                 if (window.SusanooAutoPlay) window.SusanooAutoPlay.cancel();
+                if (window.SusanooOpening) window.SusanooOpening.reset();
                 if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 // reset castling tracking for the new game
                 T.castleWhiteKingMoved = T.castleBlackKingMoved = false;

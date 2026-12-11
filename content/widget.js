@@ -68,6 +68,7 @@
         hide: '<path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 9 7a11 11 0 0 1-2.2 3.3M6.4 6.6A12.6 12.6 0 0 0 3 12c0 2.5 4 7 9 7a9.9 9.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
         auto: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
         play: '<path d="M7 4l13 8-13 8V4Z"/>',
+        book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
         highlight: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>',
         scale: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8 2 15h6L5 8ZM19 8l-3 7h6l-3-7Z"/>',
         sword: '<path d="M4 20l4-1 10-10 1-5-5 1L4 15l-1 4Z"/><path d="M14 6l4 4"/>',
@@ -234,6 +235,11 @@
                                 </div>
                                 <button class="time-ms-btn" type="button" id="autoplay-delay-plus" aria-label="Increase auto play delay">${icon('plus')}</button>
                             </div>
+                            <button class="switch-row" type="button" id="opening-btn" role="switch" aria-checked="true" aria-label="Opening book preset">
+                                <span class="switch-icon">${icon('book')}</span>
+                                <span class="switch-copy"><span class="switch-title">Opening book</span><span class="switch-desc">London as White, Sicilian as Black</span></span>
+                                <span class="switch-track"><span class="switch-thumb"></span></span>
+                            </button>
                             <button class="text-btn" type="button" id="hide-btn">${icon('hide')}<span>Hide widget</span></button>
                         </div>
                     </div>
@@ -668,6 +674,20 @@
         if (apDelayMinus) apDelayMinus.addEventListener('click', () => bumpAutoPlayDelay(-AP_DELAY_STEP));
         if (apDelayPlus) apDelayPlus.addEventListener('click', () => bumpAutoPlayDelay(AP_DELAY_STEP));
 
+        // opening book toggle: London as White / Sicilian as Black for
+        // the first moves. persisted; the suggestion is refreshed so
+        // the arrow follows the new setting immediately.
+        const openingBtn = widget.querySelector('#opening-btn');
+        if (openingBtn) openingBtn.addEventListener('click', function () {
+            const on = this.getAttribute('aria-checked') !== 'true';
+            this.setAttribute('aria-checked', on ? 'true' : 'false');
+            T.openingBook = on;
+            chrome.storage.local.set({ openingBook: on });
+            showStatusNotification(on ? 'OPENING BOOK: ON' : 'OPENING BOOK: OFF');
+            D.clearArrows();
+            T.currentFen = '';
+        });
+
         // mode switching: samurai / shogun / oni (mutually exclusive).
         // shogun uses the stronger SHOGUN_CONFIG; oni is a placeholder.
         widget.querySelectorAll('.mode-btn').forEach((btn) => {
@@ -892,7 +912,7 @@
 
     // restore saved preferences from chrome.storage.
     function loadWidgetSettings() {
-        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'autoPlayDelay', 'linesMode'], (result) => {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'autoPlayDelay', 'openingBook', 'linesMode'], (result) => {
             const widget = document.getElementById('susanoo-widget');
             if (!widget) return;
 
@@ -958,6 +978,13 @@
                 c.classList.toggle('active', on);
                 c.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
+
+            // restore opening book (default: on)
+            T.openingBook = result.openingBook !== false;
+            {
+                const openingBtn = widget.querySelector('#opening-btn');
+                if (openingBtn) openingBtn.setAttribute('aria-checked', T.openingBook ? 'true' : 'false');
+            }
 
             // restore time control preset + custom ms
             T.timePreset = result.timePreset || 'off';

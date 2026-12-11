@@ -18,6 +18,7 @@
         "content/drawing.js",
         "content/evalbar.js",
         "content/accuracy.js",
+        "content/opening.js",
         "content/engine.js",
         "content/autoplay.js",
         "content/widget.js",

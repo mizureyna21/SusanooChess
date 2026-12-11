@@ -31,6 +31,7 @@ Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis Stockfish WAS
 - **Mode Shogun** — versi lebih kuat dari mode Samurai: depth dan skill lebih tinggi di setiap level ELO
 - **Preset time control** — OFF, 1+0, 2+1, 3+2, 5+0, atau 10+0. Preset membatasi berapa lama engine berpikir per langkah, supaya saran tidak terlambat di game cepat. Batas ms bisa diubah manual dengan stepper − / + (kelipatan 100 ms, rentang 100–30000)
 - **Play style** — Balanced selalu ambil langkah terbaik. Aggressive memilih kandidat yang menangkap, Defensive memilih yang tidak. Diatur lewat Contempt dan pemilihan langkah MultiPV
+- **Opening book** — preset pembukaan fleksibel berbasis target: London System sebagai Putih, Sicilian Defence sebagai Hitam melawan 1.e4. Langkah setup dimainkan bergiliran selama masih legal; setelah setup selesai, engine mengambil alih lagi. Bisa dimatikan di tab ENGINE
 - **Hash table** — 16MB, atau 32MB di level 3000
 - **Movetime cap di level tinggi** — level 2500 ke atas memakai batas waktu per langkah
 - **Castling tracking** — gerakan king/rook dicatat supaya castling rights di FEN benar
@@ -232,6 +233,7 @@ Stepper `DEPTH` (1–30 ply) mengatur **batas atas** kedalaman pencarian, dan se
    - Toggle AUTO untuk analisis otomatis
    - Nyalakan Auto play agar langkah saran dimainkan otomatis untukmu
    - Atur MOVE DELAY (jeda tetap sebelum move dimainkan) dengan stepper − / + (0–5000 ms)
+   - Toggle Opening book (London sebagai Putih, Sicilian sebagai Hitam)
 4. Gunakan tab LINES untuk:
    - Lihat 3 kandidat langkah terbaik + bar probabilitasnya
    - Pilih ARROWS ON BOARD: ALL 3 atau BEST ONLY

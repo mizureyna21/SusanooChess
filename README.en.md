@@ -31,6 +31,7 @@ A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis o
 - **Shogun Mode** — a stronger version of Samurai mode: deeper search and higher skill at every ELO level
 - **Time control presets** — OFF, 1+0, 2+1, 3+2, 5+0, or 10+0. A preset caps how long the engine thinks per move, so suggestions don't arrive late in fast games. You can change the ms cap manually with the − / + stepper (100 ms steps, 100–30000 range)
 - **Play style** — Balanced always takes the best move. Aggressive picks the capturing candidate, Defensive picks a non-capturing one. Controlled through Contempt and MultiPV move selection
+- **Opening book** — a flexible, target-based opening preset: the London System as White, the Sicilian Defence as Black against 1.e4. Setup moves are played in turn order while legal; once the setup is complete the engine takes over again. Can be turned off in the ENGINE tab
 - **Hash table** — 16MB, or 32MB at level 3000
 - **Movetime cap at high levels** — levels 2500 and up use a per-move time cap
 - **Castling tracking** — king/rook moves are recorded so the FEN castling rights are correct
@@ -232,6 +233,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
    - Toggle AUTO for automatic analysis
    - Turn on Auto play to have the suggested move played automatically for you
    - Set MOVE DELAY (fixed delay before the move is played) with the − / + stepper (0–5000 ms)
+   - Toggle Opening book (London as White, Sicilian as Black)
 4. Use the LINES tab to:
    - See the top 3 candidate moves + their probability bars
    - Pick ARROWS ON BOARD: ALL 3 or BEST ONLY

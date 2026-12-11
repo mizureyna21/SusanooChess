@@ -516,7 +516,10 @@
                             // LINES tab, then pick which one to recommend
                             // (play style + deliberate weakness) and draw it.
                             const lines = updateCandidateLines();
-                            T.recommendedMove = pickRecommendedMove(lines, match[1], currentConfig());
+                            const openingMove = window.SusanooOpening
+                                ? window.SusanooOpening.decide(T.analyzedFen || T.currentFen)
+                                : null;
+                            T.recommendedMove = openingMove || pickRecommendedMove(lines, match[1], currentConfig());
                             // record which position this recommendation belongs
                             // to, so auto play never plays a stale move.
                             T.recommendedFen = T.analyzedFen || T.currentFen || null;
@@ -659,7 +662,13 @@
     // in pendingArrows so it appears the instant our turn arrives.
     function showMove(move) {
         const lines = T.candidateLines || [];
-        const ordered = orderLinesByRecommended(lines, move);
+        let ordered = orderLinesByRecommended(lines, move);
+        // the picked move (e.g. an opening-book move) may not be among
+        // the MultiPV lines — prepend it so it still takes the primary
+        // arrow slot instead of the engine's best line
+        if (move && !ordered.some(l => l.move === move)) {
+            ordered = [{ move, prob: 100 }].concat(ordered);
+        }
         let arrows = arrowsFromLines(ordered, !T.showAllLines);
 
         // fall back to the picked move if multi-PV data is missing

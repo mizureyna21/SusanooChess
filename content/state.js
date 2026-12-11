@@ -94,6 +94,10 @@ window.SusanooState = {
     // turn). its bestmove is discarded — we only want the eval score.
     evalOnlySearch: false,
 
+    // opening book preset: London System as White, Sicilian
+    // Defence as Black (vs 1.e4). persisted; opening.js decides.
+    openingBook: true,
+
     // castling tracking — set to true once king/rook leaves
     // starting square during a game. reset on new game detection.
     // this prevents false castling rights in the FEN when a piece
