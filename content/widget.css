@@ -872,6 +872,82 @@ button { font-family: inherit; }
 .arrow-color-card.selected .arrow-color-name,
 .theme-card.active .theme-name-compact { color: var(--text); }
 
+/* ---------- candidate lines ---------- */
+.lines-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+}
+
+.lines-empty {
+    margin: 0;
+    padding: 10px 2px;
+    font-size: 10px;
+    color: var(--text-3);
+}
+
+.line-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    grid-template-areas:
+        "rank move prob"
+        ". bar bar";
+    align-items: center;
+    row-gap: 5px;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+}
+
+.lines-list .line-row:first-child {
+    border-color: color-mix(in srgb, var(--line-color) 45%, var(--border));
+}
+
+.line-rank {
+    grid-area: rank;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--r-full);
+    border: 1px solid color-mix(in srgb, var(--line-color) 45%, var(--border));
+    color: color-mix(in srgb, var(--line-color) 70%, var(--text));
+    font-size: 8.5px;
+    font-weight: 700;
+}
+
+.line-move {
+    grid-area: move;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--text);
+}
+
+.line-prob {
+    grid-area: prob;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--line-color) 72%, var(--text));
+}
+
+.line-bar {
+    grid-area: bar;
+    height: 4px;
+    border-radius: var(--r-full);
+    background: var(--surface-3);
+    overflow: hidden;
+}
+
+.line-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--line-color);
+    transition: width var(--base);
+}
+
 /* ---------- accuracy strip ---------- */
 .accuracy-strip {
     display: grid;

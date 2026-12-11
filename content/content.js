@@ -87,6 +87,9 @@
                 if (T.boardObserver) { T.boardObserver.disconnect(); T.boardObserver = null; }
                 T.boardElement = T.boardCache = T.playerColor = T.myTurnColor = null;
                 T.pendingArrows = [];
+                // clear stale candidate lines from the previous game
+                T.candidateLines = [];
+                if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 // reset castling tracking for the new game
                 T.castleWhiteKingMoved = T.castleBlackKingMoved = false;
                 T.castleWhiteRookAMoved = T.castleWhiteRookHMoved = false;
@@ -119,6 +122,8 @@
                 T.previousFen = T.currentFen;
                 T.currentFen = fen;
                 T.pendingArrows = [];
+                T.candidateLines = [];
+                if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 D.clearArrows();
 
                 // on our turn: full analysis → best move suggestion.
@@ -191,12 +196,13 @@
     // engine init is async (fetches WASM, creates blob worker).
     // playStyle/evalBar are loaded here (not just in the widget)
     // so they're active before the engine finishes booting.
-    chrome.storage.local.get(['arrowColor', 'elo', 'arrowMode', 'playStyle', 'evalBar'], (r) => {
+    chrome.storage.local.get(['arrowColor', 'elo', 'arrowMode', 'playStyle', 'evalBar', 'linesMode'], (r) => {
         if (r.arrowColor) T.arrowColor = r.arrowColor;
         if (r.arrowMode) T.arrowMode = r.arrowMode;
         if (r.elo) T.currentElo = r.elo;
         if (r.playStyle && Eng.PLAY_STYLES && Eng.PLAY_STYLES[r.playStyle]) T.playStyle = r.playStyle;
         T.evalBar = r.evalBar !== false;
+        T.showAllLines = r.linesMode !== 'best';
         Eng.initEngine();
     });
 

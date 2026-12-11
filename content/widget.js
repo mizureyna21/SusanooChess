@@ -4,7 +4,7 @@
 //
 // the main dashboard that floats on top of chess.com.
 // handles every user interaction:
-//   - tab navigation (engine, info, style, arrow, eval)
+//   - tab navigation (engine, info, style, lines, eval)
 //   - elo stepper with level labels
 //   - mode switching (account / combat / threat)
 //   - time-control presets + custom thinking time
@@ -152,7 +152,7 @@
                     <button class="widget-tab active" type="button" role="tab" id="tab-engine" aria-selected="true" aria-controls="panel-engine" data-tab="engine" title="Engine">${icon('engine')}<span>ENGINE</span></button>
                     <button class="widget-tab" type="button" role="tab" id="tab-info" aria-selected="false" tabindex="-1" aria-controls="panel-info" data-tab="info" title="Info">${icon('info')}<span>INFO</span></button>
                     <button class="widget-tab" type="button" role="tab" id="tab-style" aria-selected="false" tabindex="-1" aria-controls="panel-style" data-tab="style" title="Play style">${icon('style')}<span>STYLE</span></button>
-                    <button class="widget-tab" type="button" role="tab" id="tab-arrow" aria-selected="false" tabindex="-1" aria-controls="panel-arrow" data-tab="arrow" title="Arrows">${icon('arrow')}<span>ARROW</span></button>
+                    <button class="widget-tab" type="button" role="tab" id="tab-arrow" aria-selected="false" tabindex="-1" aria-controls="panel-arrow" data-tab="arrow" title="Candidate lines">${icon('target')}<span>LINES</span></button>
                     <button class="widget-tab" type="button" role="tab" id="tab-eval" aria-selected="false" tabindex="-1" aria-controls="panel-eval" data-tab="eval" title="Eval and theme">${icon('eval')}<span>EVAL</span></button>
                 </div>
                 <div class="tab-content-container">
@@ -238,6 +238,7 @@
                                 <div class="info-section-body">
                                     <div class="info-row"><span class="info-label">ARROW MODE</span><span class="info-value" id="info-arrow-mode">Arrow</span></div>
                                     <div class="info-row"><span class="info-label">ARROW COLOR</span><span class="info-value" id="info-arrow-color"><span class="color-indicator" style="background:#00f2ff;"></span><span>Cyan</span></span></div>
+                                    <div class="info-row"><span class="info-label">LINES ON BOARD</span><span class="info-value" id="info-lines-mode">All 3</span></div>
                                     <div class="info-row"><span class="info-label">PLAY STYLE</span><span class="info-value highlight" id="info-play-style">Balanced</span></div>
                                     <div class="info-row"><span class="info-label">VERSION</span><span class="info-value"><span class="info-version-badge"><span class="info-version-dot"></span>v2.0</span></span></div>
                                 </div>
@@ -281,9 +282,25 @@
                         </div>
                     </div>
 
-                    <!-- ARROW: mode + color -->
+                    <!-- LINES: candidate lines + arrows on board + arrow style -->
                     <div class="tab-content" role="tabpanel" id="panel-arrow" aria-labelledby="tab-arrow" data-content="arrow" style="display:none">
                         <div class="panel">
+                            <div class="panel-section">
+                                <div class="panel-head">
+                                    <span class="section-label">CANDIDATE LINES</span>
+                                    <span class="strength-tag" id="lines-count">—</span>
+                                </div>
+                                <div class="lines-list" id="lines-list" role="list" aria-live="polite">
+                                    <p class="lines-empty" id="lines-empty">Waiting for analysis…</p>
+                                </div>
+                            </div>
+                            <div class="panel-section">
+                                <span class="section-label">ARROWS ON BOARD</span>
+                                <div class="segmented segmented-2" role="group" aria-label="Arrows on board">
+                                    <button class="lines-mode-btn segment active" type="button" data-lines="all" aria-pressed="true">ALL 3</button>
+                                    <button class="lines-mode-btn segment" type="button" data-lines="best" aria-pressed="false">BEST ONLY</button>
+                                </div>
+                            </div>
                             <div class="panel-section">
                                 <span class="section-label">ARROW MODE</span>
                                 <div class="segmented segmented-2" role="group" aria-label="Arrow mode">
@@ -442,6 +459,77 @@
         }
     }
 
+    // rank palette shared by the LINES list and the board arrows.
+    // best move keeps the user's arrow color, runners-up are amber/red.
+    function lineColors() {
+        return [T.arrowColor || '#00f2ff', '#ffc531', '#ff5c5c'];
+    }
+
+    // render the candidate-lines list in the LINES tab.
+    // `lines` = [{ move, san, prob }, ...] newest first.
+    function renderCandidateLines(lines) {
+        const widget = document.getElementById('susanoo-widget');
+        if (!widget) return;
+        const list = widget.querySelector('#lines-list');
+        const count = widget.querySelector('#lines-count');
+        if (!list) return;
+
+        lines = Array.isArray(lines) ? lines : [];
+        if (count) count.textContent = lines.length ? `${lines.length} LINES` : '—';
+
+        list.innerHTML = '';
+        if (!lines.length) {
+            const p = document.createElement('p');
+            p.className = 'lines-empty';
+            p.id = 'lines-empty';
+            p.textContent = 'Waiting for analysis…';
+            list.appendChild(p);
+            return;
+        }
+
+        const colors = lineColors();
+        lines.forEach((line, i) => {
+            const row = document.createElement('div');
+            row.className = 'line-row';
+            row.setAttribute('role', 'listitem');
+            row.style.setProperty('--line-color', colors[i] || colors[colors.length - 1]);
+            row.setAttribute('aria-label', `Line ${i + 1}: ${line.san || line.move}, ${line.prob} percent`);
+
+            const rank = document.createElement('span');
+            rank.className = 'line-rank';
+            rank.textContent = String(i + 1);
+
+            const move = document.createElement('span');
+            move.className = 'line-move';
+            move.textContent = line.san || line.move;
+
+            const prob = document.createElement('span');
+            prob.className = 'line-prob';
+            prob.textContent = `${line.prob}%`;
+
+            const bar = document.createElement('div');
+            bar.className = 'line-bar';
+            const fill = document.createElement('span');
+            fill.className = 'line-bar-fill';
+            fill.style.width = `${Math.max(3, Math.min(100, line.prob))}%`;
+            bar.appendChild(fill);
+
+            row.append(rank, move, prob, bar);
+            list.appendChild(row);
+        });
+    }
+
+    // redraw board arrows from the current candidate lines + mode.
+    function applyLinesToBoard() {
+        const lines = T.candidateLines || [];
+        if (!lines.length) return;
+        const use = T.showAllLines ? lines : lines.slice(0, 1);
+        T.arrows = use.map(l => ({ move: l.move, prob: l.prob }));
+        T.pendingArrows = T.arrows.map(a => ({ ...a }));
+        T.forceRedraw = true;
+        D.draw(true);
+    }
+
     // wire up all interactive elements in the widget.
     function setupWidgetEvents() {
         const widget = document.getElementById('susanoo-widget');
@@ -593,6 +681,23 @@
             activateTab(widget, tabs[next].dataset.tab, true);
         });
 
+        // arrows-on-board mode: ALL 3 candidate lines or BEST ONLY.
+        widget.querySelectorAll('.lines-mode-btn').forEach((btn) => {
+            btn.addEventListener('click', function () {
+                const mode = this.dataset.lines || 'all';
+                T.showAllLines = (mode === 'all');
+                widget.querySelectorAll('.lines-mode-btn').forEach((b) => {
+                    const on = b.dataset.lines === mode;
+                    b.classList.toggle('active', on);
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                chrome.storage.local.set({ linesMode: mode });
+                applyLinesToBoard();
+                updateInfoDisplay();
+                showStatusNotification(mode === 'all' ? 'ARROWS: ALL 3' : 'ARROWS: BEST ONLY');
+            });
+        });
+
         // arrow mode cards
         widget.querySelectorAll('.arrow-mode-card').forEach((card) => {
             card.addEventListener('click', function () {
@@ -624,6 +729,7 @@
                 const names = { '#00f2ff': 'CYAN', '#00ff88': 'GREEN', '#ff00ff': 'MAGENTA', '#ffff00': 'YELLOW', '#ff8800': 'ORANGE' };
                 showStatusNotification(`ARROW COLOR: ${names[T.arrowColor] || 'CUSTOM'}`);
                 if (T.arrows.length) D.draw(true);
+                renderCandidateLines(T.candidateLines);
                 updateInfoDisplay();
             });
         });
@@ -677,7 +783,7 @@
 
     // restore saved preferences from chrome.storage.
     function loadWidgetSettings() {
-        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime'], (result) => {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'linesMode'], (result) => {
             const widget = document.getElementById('susanoo-widget');
             if (!widget) return;
 
@@ -707,6 +813,18 @@
                     c.setAttribute('aria-pressed', on ? 'true' : 'false');
                 });
             }
+
+            // restore arrows-on-board mode (all 3 lines vs best only)
+            T.showAllLines = result.linesMode !== 'best';
+            const linesMode = T.showAllLines ? 'all' : 'best';
+            widget.querySelectorAll('.lines-mode-btn').forEach((b) => {
+                const on = b.dataset.lines === linesMode;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+
+            // paint the candidate list with whatever is already collected
+            renderCandidateLines(T.candidateLines);
 
             // restore engine mode (account / combat / threat)
             if (result.engineMode) {
@@ -809,6 +927,8 @@
             const names = { '#00f2ff': 'Cyan', '#00ff88': 'Green', '#ff00ff': 'Magenta', '#ffff00': 'Yellow', '#ff8800': 'Orange' };
             infoColor.innerHTML = `<span class="color-indicator" style="background:${T.arrowColor};"></span><span>${names[T.arrowColor] || 'Custom'}</span>`;
         }
+        const infoLines = widget.querySelector('#info-lines-mode');
+        if (infoLines) infoLines.textContent = T.showAllLines ? 'All 3' : 'Best only';
         const infoStyle = widget.querySelector('#info-play-style');
         if (infoStyle) {
             const styleCfg = (Eng.PLAY_STYLES && Eng.PLAY_STYLES[T.playStyle]) || { label: 'BALANCED' };
@@ -860,6 +980,6 @@
     // public API — other modules call these to update the widget
     window.SusanooWidget = {
         createFloatingWidget, updateStatus, showStatusNotification,
-        updateInfoDisplay, updateAccuracy
+        updateInfoDisplay, updateAccuracy, updateCandidateLines: renderCandidateLines
     };
 })();

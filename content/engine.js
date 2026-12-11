@@ -212,6 +212,8 @@
         const pvMatch = line.match(/ pv ([a-h][1-8][a-h][1-8])/);
         if (!pvMatch) return;
         const move = pvMatch[1];
+        const pvLine = line.match(/ pv (.+)$/);
+        const pv = pvLine ? pvLine[1].trim().split(/\s+/) : [move];
 
         const multipvMatch = line.match(/multipv (\d+)/);
         const idx = multipvMatch ? parseInt(multipvMatch[1]) : 1;
@@ -222,7 +224,7 @@
         if (cpMatch) score = parseInt(cpMatch[1]);
         if (mateMatch) mate = parseInt(mateMatch[1]);
 
-        pvResults[idx] = { move, score, mate };
+        pvResults[idx] = { move, pv, score, mate };
 
         // eval bar data comes from the top candidate (multipv 1).
         if (idx === 1) {
@@ -285,6 +287,75 @@
             if (quiet) return quiet.move;
         }
         return bestmove;
+    }
+
+    // convert a UCI move ('g1f3', 'e7e8q') to a readable SAN-ish label.
+    // uses the analysed position's piece map, so no legality search:
+    // piece letter + capture mark + destination. castling is detected
+    // from the king's two-square move. check/mate suffixes are omitted.
+    function uciToSan(move) {
+        if (!move || move.length < 4) return move || '';
+        const pm = T.pieceMap;
+        if (!pm) return move;
+        const from = move.substring(0, 2), to = move.substring(2, 4), promo = move[4];
+        const ff = 'abcdefgh'.indexOf(from[0]), fr = parseInt(from[1], 10);
+        const tf = 'abcdefgh'.indexOf(to[0]), tr = parseInt(to[1], 10);
+        if (ff < 0 || tf < 0 || !fr || !tr) return move;
+        const piece = pm[(8 - fr) * 8 + ff];
+        const target = pm[(8 - tr) * 8 + tf];
+        if (!piece) return move;
+        const type = piece.toLowerCase();
+        // castling: king moves two files
+        if (type === 'k' && Math.abs(tf - ff) === 2) return tf > ff ? 'O-O' : 'O-O-O';
+        const capture = !!target || (type === 'p' && to[0] !== from[0]);
+        if (type === 'p') {
+            let san = capture ? from[0] + 'x' + to : to;
+            if (promo) san += '=' + promo.toUpperCase();
+            return san;
+        }
+        return type.toUpperCase() + (capture ? 'x' : '') + to;
+    }
+
+    // build the candidate-lines list from the collected multi-PV data.
+    // probabilities are a softmax over centipawn scores (80cp scale), so
+    // they are a "relative chance" estimate, not exact win percentages.
+    function buildCandidateLines() {
+        const entries = [];
+        for (let i = 1; i <= 3; i++) {
+            const r = pvResults[i];
+            if (r) entries.push(r);
+        }
+        if (!entries.length) return [];
+
+        const toCp = (r) => r.mate != null ? (r.mate > 0 ? 10000 : -10000) : (r.score != null ? r.score : 0);
+        const best = toCp(entries[0]);
+        const weights = entries.map(r => Math.exp((toCp(r) - best) / 80));
+        const total = weights.reduce((a, b) => a + b, 0) || 1;
+
+        return entries.map((r, i) => ({
+            move: r.move,
+            san: uciToSan(r.move),
+            prob: Math.max(1, Math.round((weights[i] / total) * 100)),
+            score: r.score,
+            mate: r.mate
+        }));
+    }
+
+    // publish candidate lines to the widget + rebuild arrows from them.
+    function updateCandidateLines() {
+        T.candidateLines = buildCandidateLines();
+        if (window.SusanooWidget && window.SusanooWidget.updateCandidateLines) {
+            window.SusanooWidget.updateCandidateLines(T.candidateLines);
+        }
+    }
+
+    // turn candidate lines into drawable arrows. the first line keeps
+    // the user's arrow color, the runners-up get their own palette
+    // (assigned in drawing.js by index).
+    function arrowsFromLines(lines, bestOnly) {
+        if (!lines || !lines.length) return [];
+        const use = bestOnly ? lines.slice(0, 1) : lines;
+        return use.map(l => ({ move: l.move, prob: l.prob }));
     }
 
     // apply play-style UCI options to the running engine.
@@ -364,6 +435,9 @@
 
                     if (line === 'uciok') {
                         T.engineReady = true;
+                        // new worker: forget the last MultiPV option so the
+                        // next search re-applies it (fresh engines default to 1).
+                        appliedMultipv = 0;
                         // default: limit strength. setElo() will override this
                         // to false for mode 3000 (unlimited full power).
                         T.stockfishWorker.postMessage('setoption name UCI_LimitStrength value true');
@@ -393,7 +467,12 @@
                             return;
                         }
                         const match = line.match(/bestmove ([a-h][1-8][a-h][1-8])/);
-                        if (match) showMove(chooseStyledMove(match[1]));
+                        if (match) {
+                            // publish the multi-PV candidates for the LINES tab
+                            // and draw them (all 3 or best only, per setting).
+                            updateCandidateLines();
+                            showMove(chooseStyledMove(match[1]));
+                        }
                         T.analyzing = false;
                         clearAnalyzeWatchdog();
                     }
@@ -515,13 +594,13 @@
         T.stockfishWorker.postMessage(goCmd);
     }
 
-    // set MultiPV on the engine before each search. only needed when
-    // the play style wants multiple candidate moves; balanced style
-    // resets it to 1. stockfish requires the setoption before `go`.
+    // set MultiPV on the engine before each search. candidate lines need
+    // at least 3 PVs; aggressive/defensive styles ask for 3 as well.
+    // stockfish requires the setoption before `go`.
     function applyMultipv() {
         if (!T.engineReady || !T.stockfishWorker) return;
         const styleCfg = PLAY_STYLES[T.playStyle] || PLAY_STYLES.balanced;
-        const want = styleCfg.multipv > 1 ? styleCfg.multipv : 1;
+        const want = Math.max(3, styleCfg.multipv || 1);
         if (want !== appliedMultipv) {
             T.stockfishWorker.postMessage(`setoption name MultiPV value ${want}`);
             appliedMultipv = want;
@@ -532,11 +611,16 @@
     // arrow shows immediately if it's our turn, otherwise stored
     // in pendingArrows so it appears the instant our turn arrives.
     function showMove(move) {
+        // build arrows from the candidate lines: 3 colored arrows with
+        // percentage badges, or a single best-move arrow (setting).
+        const lines = T.candidateLines || [];
+        let arrows = arrowsFromLines(lines, !T.showAllLines);
 
-        // always store the result — monitor() will decide
-        // whether to display it based on whose turn it is.
-        T.pendingArrows = [{ move }];
-        T.arrows = [{ move }];
+        // fall back to the styled move if multi-PV data is missing
+        if (!arrows.length) arrows = [{ move }];
+
+        T.pendingArrows = arrows;
+        T.arrows = arrows.map(a => ({ ...a }));
         T.forceRedraw = true;
         D.draw(true);
     }

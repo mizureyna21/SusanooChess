@@ -15,7 +15,9 @@ Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis catur menggun
 - **Castling Tracking** — Deteksi pergerakan king/rook untuk FEN castling rights yang akurat
 
 ### Visualisasi
+- **Candidate Lines (Multi-PV)** — 3 langkah terbaik ditampilkan di tab LINES dengan bar probabilitas relatif, plus panah berwarna di papan (cyan/amber/red) dan badge persentase di kotak tujuan
 - **Arrow & Highlight Modes** — Saran langkah visual via DOM injection (bekerja di desktop dan mobile)
+- **Arrows on Board** — Tampilkan ALL 3 kandidat atau BEST ONLY
 - **Eval Bar** — Bar evaluasi vertikal real-time di samping board, menunjukkan keunggulan putih/hitam (sigmoid lichess)
 - **5 Warna Panah** — Cyan, Green, Magenta, Yellow, Orange
 - **5 Tema Widget** — Dark, Light, Purple, Green, Orange
@@ -25,7 +27,7 @@ Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis catur menggun
 
 ### Widget
 - **Draggable Widget** — Dashboard mengambang dengan antarmuka bertab
-- **Tab**: Engine, Info, Style, Arrow, Eval
+- **Tab**: Engine, Info, Style, Lines, Eval
 - **Settings Persistence** — Semua preferensi disimpan via `chrome.storage`
 
 ## Instalasi
@@ -93,7 +95,7 @@ Semua modul berbagi state melalui `window.SusanooState`. Setiap modul mengekspos
 
 4. **Rendering** (`drawing.js`) — Inject highlight divs dan SVG arrows langsung ke dalam elemen DOM board chess.com. Menggunakan sistem CSS transform berbasis persentase yang sama dengan buah chess.com, jadi positioning pixel-perfect di desktop dan mobile.
 
-5. **Widget** (`widget.js`) — Dashboard mengambang dengan tab (Engine, Info, Style, Arrow, Eval), header draggable, theme switching, dan settings persistence.
+5. **Widget** (`widget.js`) — Dashboard mengambang dengan tab (Engine, Info, Style, Lines, Eval), header draggable, theme switching, dan settings persistence.
 
 ### DOM Injection Rendering
 
@@ -189,7 +191,9 @@ Stepper `− / +` mengatur movetime custom (100–30000 ms, kelipatan 100) — n
    - Pilih preset TIME CONTROL (OFF / 1+0 / 2+1 / 3+2 / 5+0 / 10+0)
    - Atur thinking time per langkah dengan stepper MS (− / +, 100–30000 ms)
    - Toggle AUTO untuk analisis otomatis
-4. Gunakan tab ARROW untuk:
+4. Gunakan tab LINES untuk:
+   - Lihat 3 kandidat langkah terbaik + bar probabilitasnya
+   - Pilih ARROWS ON BOARD: ALL 3 atau BEST ONLY
    - Pilih mode: HIGHLIGHT atau ARROW
    - Pilih warna panah
 5. Gunakan tab STYLE untuk:

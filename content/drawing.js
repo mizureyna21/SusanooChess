@@ -75,10 +75,11 @@
     }
 
     // create an SVG arrow between two squares
-    function createArrowSvg(from, to, orientation, color) {
+    function createArrowSvg(from, to, orientation, color, width) {
         const f = sqToTransform(from, orientation);
         const t = sqToTransform(to, orientation);
         if (!f || !t) return null;
+        const strokeWidth = width || 18;
 
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('class', 'susanoo-arrow');
@@ -110,7 +111,7 @@
         glow.setAttribute('x1', fx); glow.setAttribute('y1', fy);
         glow.setAttribute('x2', tx); glow.setAttribute('y2', ty);
         glow.setAttribute('stroke', color);
-        glow.setAttribute('stroke-width', '28');
+        glow.setAttribute('stroke-width', String(Math.round(strokeWidth * 1.55)));
         glow.setAttribute('stroke-opacity', '0.3');
         glow.setAttribute('stroke-linecap', 'round');
         svg.appendChild(glow);
@@ -120,13 +121,36 @@
         line.setAttribute('x1', fx); line.setAttribute('y1', fy);
         line.setAttribute('x2', tx); line.setAttribute('y2', ty);
         line.setAttribute('stroke', color);
-        line.setAttribute('stroke-width', '18');
+        line.setAttribute('stroke-width', String(strokeWidth));
         line.setAttribute('stroke-opacity', '0.9');
         line.setAttribute('stroke-linecap', 'round');
         line.setAttribute('marker-end', `url(#${markerId})`);
         svg.appendChild(line);
 
         return svg;
+    }
+
+    // percentage badge shown at the target square of a candidate arrow.
+    // positioned in board-space percentages so it follows the board size.
+    function createProbBadge(sq, orientation, prob, color) {
+        const pos = sqToTransform(sq, orientation);
+        if (!pos || prob == null) return null;
+        const el = document.createElement('div');
+        el.className = 'susanoo-prob';
+        el.textContent = `${prob}%`;
+        // sqToTransform gives square-multiples of 100% (1 square = 12.5%
+        // of the board), so convert back to board-relative percentages.
+        const squarePct = pos.xPct / 8;
+        const topPct = pos.yPct / 8;
+        // keep the chip inside the board near the h-file edge
+        const left = pos.xPct >= 600 ? squarePct - 6 : squarePct + 1;
+        el.style.cssText = `position:absolute;left:${left}%;top:${topPct + 0.3}%;` +
+            `padding:1px 4px;border-radius:4px;` +
+            `background:rgba(4,8,14,0.88);color:${color};` +
+            `font:700 9px/1.35 ui-sans-serif,system-ui,sans-serif;` +
+            `letter-spacing:0.02em;white-space:nowrap;pointer-events:none;` +
+            `box-shadow:0 0 0 1px ${color}66, 0 1px 3px rgba(0,0,0,0.5);`;
+        return el;
     }
 
     // main render function — clears previous overlays and draws
@@ -142,13 +166,16 @@
             if (!T.arrows.length) return;
 
             const orientation = B.getPlayerColor() === 'w' ? 'white' : 'black';
-            const color = T.arrowColor || '#00f2ff';
+            const baseColor = T.arrowColor || '#00f2ff';
+            // rank palette: best keeps the user color, runners-up are amber/red
+            const lineColors = [baseColor, '#ffc531', '#ff5c5c'];
 
             T.forceRedraw = false;
 
-            T.arrows.forEach(a => {
+            T.arrows.forEach((a, i) => {
                 if (!a || !a.move || a.move.length < 4) return;
                 const from = a.move.substring(0, 2), to = a.move.substring(2, 4);
+                const color = lineColors[i] || lineColors[lineColors.length - 1];
 
                 if (T.arrowMode === 'highlight') {
                     const fromEl = createHighlightEl(from, orientation, color, 0.35);
@@ -156,9 +183,16 @@
                     if (fromEl) container.appendChild(fromEl);
                     if (toEl) container.appendChild(toEl);
                 } else {
-                    // arrow mode (SVG)
-                    const arrowEl = createArrowSvg(from, to, orientation, color);
+                    // arrow mode (SVG). secondary lines are thinner so the
+                    // best move stays visually dominant.
+                    const arrowEl = createArrowSvg(from, to, orientation, color, i === 0 ? 18 : 12);
                     if (arrowEl) container.appendChild(arrowEl);
+                }
+
+                // percentage chip for candidate lines
+                if (a.prob != null) {
+                    const badge = createProbBadge(to, orientation, a.prob, color);
+                    if (badge) container.appendChild(badge);
                 }
             });
         } catch (err) {

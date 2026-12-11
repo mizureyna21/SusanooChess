@@ -28,6 +28,12 @@ window.SusanooState = {
     arrowColor: '#00f2ff',
     arrowMode: 'arrow',   // 'arrow' or 'highlight'
 
+    // candidate lines (multi-PV): top engine moves with a relative
+    // chance estimate. [{ move:'g1f3', san:'Nf3', prob:61, score, mate }]
+    // drawn as 3 colored arrows with percentage badges on the board.
+    candidateLines: [],
+    showAllLines: true,   // true = draw all candidates, false = best only
+
     // board DOM references (cached to avoid re-querying every 100ms)
     boardElement: null,
     boardCache: null,      // { board: DOMElement, rect: {x,y,width,height,orientation} }
