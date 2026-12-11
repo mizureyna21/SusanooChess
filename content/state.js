@@ -41,6 +41,10 @@ window.SusanooState = {
     // (no mouse movement from the user). runtime-only on purpose: it is
     // NOT persisted, so it always starts OFF after a page load.
     autoPlay: false,
+    // fixed delay (ms, 0-5000) between the recommendation landing and
+    // auto play executing it. user-set via the MOVE DELAY stepper and
+    // persisted; this is a uniform settle delay, the same every move.
+    autoPlayDelay: 600,
 
     // board DOM references (cached to avoid re-querying every 100ms)
     boardElement: null,

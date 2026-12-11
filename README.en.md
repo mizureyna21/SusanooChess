@@ -31,7 +31,7 @@ A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis o
 - **Draggable** — floating widget with 5 tabs
 - **Tabs**: Engine, Info, Style, Lines, Eval
 - **Saved settings** — all preferences stored via `chrome.storage`
-- **Auto play** — manual switch in the ENGINE tab. When ON, the recommended move is played automatically, with no mouse movement from you. OFF by default and always starts OFF after a page reload; auto play turns itself off if a move fails to register on the board
+- **Auto play** — manual switch in the ENGINE tab. When ON, the recommended move is played automatically, with no mouse movement from you. OFF by default and always starts OFF after a page reload; auto play turns itself off if a move fails to register on the board. The fixed delay before a move is played can be set with the MOVE DELAY stepper (0–5000 ms, 100 ms steps; default 600 ms) under the Auto play switch
 
 ## Installation
 
@@ -212,6 +212,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
    - Set the search depth ceiling with the DEPTH stepper (− / +, 1–30 ply)
    - Toggle AUTO for automatic analysis
    - Turn on Auto play to have the suggested move played automatically for you
+   - Set MOVE DELAY (fixed delay before the move is played) with the − / + stepper (0–5000 ms)
 4. Use the LINES tab to:
    - See the top 3 candidate moves + their probability bars
    - Pick ARROWS ON BOARD: ALL 3 or BEST ONLY

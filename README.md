@@ -31,7 +31,7 @@ Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis Stockfish WAS
 - **Bisa digeser** — widget mengambang dengan 5 tab
 - **Tab**: Engine, Info, Style, Lines, Eval
 - **Settings tersimpan** — semua preferensi disimpan via `chrome.storage`
-- **Auto play** — switch manual di tab ENGINE. Saat ON, langkah rekomendasi dimainkan otomatis tanpa kamu menggerakkan mouse. Default OFF dan selalu mulai OFF setelah halaman dimuat ulang; autoplay mematikan dirinya kalau langkah gagal masuk ke board
+- **Auto play** — switch manual di tab ENGINE. Saat ON, langkah rekomendasi dimainkan otomatis tanpa kamu menggerakkan mouse. Default OFF dan selalu mulai OFF setelah halaman dimuat ulang; autoplay mematikan dirinya kalau langkah gagal masuk ke board. Jeda tetap sebelum move dimainkan bisa diatur dengan stepper MOVE DELAY (0–5000 ms, kelipatan 100; default 600 ms) di bawah switch Auto play
 
 ## Instalasi
 
@@ -212,6 +212,7 @@ Stepper `DEPTH` (1–30 ply) mengatur **batas atas** kedalaman pencarian, dan se
    - Atur batas kedalaman pencarian dengan stepper DEPTH (− / +, 1–30 ply)
    - Toggle AUTO untuk analisis otomatis
    - Nyalakan Auto play agar langkah saran dimainkan otomatis untukmu
+   - Atur MOVE DELAY (jeda tetap sebelum move dimainkan) dengan stepper − / + (0–5000 ms)
 4. Gunakan tab LINES untuk:
    - Lihat 3 kandidat langkah terbaik + bar probabilitasnya
    - Pilih ARROWS ON BOARD: ALL 3 atau BEST ONLY

@@ -225,6 +225,15 @@
                                 <span class="switch-copy"><span class="switch-title">Auto play</span><span class="switch-desc">Play the suggested move for you</span></span>
                                 <span class="switch-track"><span class="switch-thumb"></span></span>
                             </button>
+                            <div class="time-ms-row" id="autoplay-delay-row">
+                                <button class="time-ms-btn" type="button" id="autoplay-delay-minus" aria-label="Decrease auto play delay">${icon('minus')}</button>
+                                <div class="time-ms-display">
+                                    <span class="time-ms-label">MOVE DELAY</span>
+                                    <span class="time-ms-value" id="autoplay-delay-value">600</span>
+                                    <span class="time-ms-unit">MS</span>
+                                </div>
+                                <button class="time-ms-btn" type="button" id="autoplay-delay-plus" aria-label="Increase auto play delay">${icon('plus')}</button>
+                            </div>
                             <button class="text-btn" type="button" id="hide-btn">${icon('hide')}<span>Hide widget</span></button>
                         </div>
                     </div>
@@ -474,6 +483,21 @@
         }
     }
 
+    // auto play delay (fixed settle time before a move is played):
+    // 0-5000 ms in 100 ms steps, persisted preference. the delay
+    // itself is applied in autoplay.js (delayMs()).
+    const AP_DELAY_MIN = 0, AP_DELAY_MAX = 5000, AP_DELAY_STEP = 100, AP_DELAY_DEFAULT = 600;
+    function renderAutoPlayDelay(widget) {
+        widget = widget || document.getElementById('susanoo-widget');
+        if (!widget) return;
+        if (typeof T.autoPlayDelay !== 'number' || !Number.isFinite(T.autoPlayDelay)) {
+            T.autoPlayDelay = AP_DELAY_DEFAULT;
+        }
+        T.autoPlayDelay = Math.max(AP_DELAY_MIN, Math.min(AP_DELAY_MAX, T.autoPlayDelay));
+        const el = widget.querySelector('#autoplay-delay-value');
+        if (el) el.textContent = T.autoPlayDelay;
+    }
+
     // show the depth that will actually be used. when the user has stepped
     // it, the value is marked as overridden (accent color) so it's obvious
     // it no longer follows the preset / elo default.
@@ -627,6 +651,22 @@
         if (autoplayBtn) autoplayBtn.addEventListener('click', function () {
             setAutoPlay(this.getAttribute('aria-checked') !== 'true');
         });
+
+        // auto play delay stepper (always visible under the switch,
+        // like the DEPTH row). changing it applies from the next move.
+        renderAutoPlayDelay(widget);
+        function bumpAutoPlayDelay(delta) {
+            renderAutoPlayDelay(widget);
+            const next = Math.max(AP_DELAY_MIN, Math.min(AP_DELAY_MAX, T.autoPlayDelay + delta));
+            if (next === T.autoPlayDelay) return;
+            T.autoPlayDelay = next;
+            renderAutoPlayDelay(widget);
+            chrome.storage.local.set({ autoPlayDelay: T.autoPlayDelay });
+        }
+        const apDelayMinus = widget.querySelector('#autoplay-delay-minus');
+        const apDelayPlus = widget.querySelector('#autoplay-delay-plus');
+        if (apDelayMinus) apDelayMinus.addEventListener('click', () => bumpAutoPlayDelay(-AP_DELAY_STEP));
+        if (apDelayPlus) apDelayPlus.addEventListener('click', () => bumpAutoPlayDelay(AP_DELAY_STEP));
 
         // mode switching: account / combat / threat (mutually exclusive).
         // combat uses the stronger COMBAT_CONFIG; threat is a placeholder.
@@ -852,7 +892,7 @@
 
     // restore saved preferences from chrome.storage.
     function loadWidgetSettings() {
-        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'linesMode'], (result) => {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'autoPlayDelay', 'linesMode'], (result) => {
             const widget = document.getElementById('susanoo-widget');
             if (!widget) return;
 
@@ -920,6 +960,10 @@
             T.timePreset = result.timePreset || 'off';
             if (typeof result.timeMovetime === 'number' && result.timeMovetime > 0) T.timeMovetime = result.timeMovetime;
             T.timeDepth = (typeof result.timeDepth === 'number' && result.timeDepth > 0) ? result.timeDepth : null;
+            if (typeof result.autoPlayDelay === 'number' && Number.isFinite(result.autoPlayDelay)) {
+                T.autoPlayDelay = result.autoPlayDelay;
+            }
+            renderAutoPlayDelay(widget);
             widget.querySelectorAll('.time-chip').forEach((c) => {
                 const on = c.dataset.time === T.timePreset;
                 c.classList.toggle('active', on);
@@ -1056,6 +1100,7 @@
         T.autoPlay = !!on;
         const btn = document.querySelector('#autoplay-btn');
         if (btn) btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (on) renderAutoPlayDelay();
         if (window.SusanooAutoPlay) window.SusanooAutoPlay.setEnabled(!!on);
         showStatusNotification(message || (on ? 'AUTOPLAY: ON' : 'AUTOPLAY: OFF'));
     }

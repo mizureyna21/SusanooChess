@@ -24,8 +24,14 @@
     const T = window.SusanooState;
     const B = window.SusanooBoard;
 
-    const SETTLE_MS = 600;      // let the board/piece animation settle first
-    const VERIFY_MS = 2500;     // how long to wait for the FEN to change
+    const DEFAULT_DELAY_MS = 600; // settle delay before playing, if unset
+    const VERIFY_MS = 2500;       // how long to wait for the FEN to change
+
+    // the user-configured fixed delay before a move is played
+    function delayMs() {
+        const v = Number(T.autoPlayDelay);
+        return Number.isFinite(v) ? Math.max(0, Math.min(5000, v)) : DEFAULT_DELAY_MS;
+    }
 
     let generation = 0;         // bumped by cancel() to abort pending work
     let scheduledFen = null;    // fen with a play already queued
@@ -562,7 +568,7 @@
                 return;
             }
             run(gen, fen, move);
-        }, SETTLE_MS);
+        }, delayMs());
     }
 
     window.SusanooAutoPlay = {
