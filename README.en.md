@@ -273,4 +273,4 @@ This extension bundles **Stockfish** (https://stockfishchess.org), also licensed
 
 ---
 
-**Version**: Susanoo Chess v2.2.0
+**Version**: Susanoo Chess v2.3.0

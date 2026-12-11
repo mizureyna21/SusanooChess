@@ -273,4 +273,4 @@ Ekstensi ini membundel **Stockfish** (https://stockfishchess.org) yang juga berl
 
 ---
 
-**Version**: Susanoo Chess v2.2.0
+**Version**: Susanoo Chess v2.3.0
