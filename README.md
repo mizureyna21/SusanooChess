@@ -185,7 +185,17 @@ Preset di tab ENGINE membatasi berapa lama engine berpikir per langkah (`go dept
 | 5+0    | 2500 ms  | 14    | Blitz 5 menit |
 | 10+0   | 4000 ms  | 18    | Rapid 10 menit |
 
-Stepper `− / +` mengatur movetime custom (100–30000 ms, kelipatan 100) — nilai custom Anda menimpa movetime default preset. Preset hanya mengubah *waktu*, bukan kekuatan: skill/elo tetap dari level ELO yang dipilih. Pencarian eval-only untuk live accuracy juga ikut menyusut (min 300 ms) agar tidak berebut CPU di bullet.
+Stepper `− / +` mengatur movetime custom (100–30000 ms, kelipatan 100) — nilai custom Anda menimpa movetime default preset. Pencarian eval-only untuk live accuracy juga ikut menyusut (min 300 ms) agar tidak berebut CPU di bullet.
+
+### Depth (stepper PLY)
+
+Stepper `DEPTH` (1–30 ply) mengatur **batas atas** kedalaman pencarian, dan selalu terlihat. Default-nya mengikuti preset (1+0 → 8, 3+2 → 12, dst) atau level ELO saat TIME CONTROL = OFF.
+
+- Depth adalah **plafon, bukan jaminan**. Dengan movetime aktif, engine berhenti di batas mana pun yang lebih dulu tercapai — jadi menaikkan depth pada preset 600 ms hanya membuat Stockfish memakai seluruh 600 ms itu, bukan berhenti dini di depth 8.
+- Nilai yang Anda ubah ditandai warna aksen (tidak lagi mengikuti default).
+- Memilih ulang preset akan mengembalikan depth ke default preset tersebut.
+- Saat TIME CONTROL = OFF, depth dari level ELO dipakai sebagai default; stepper tetap bisa menimpanya.
+- Contoh bullet: preset **1+0** + depth **16** = saran jauh lebih dalam pada latency 600 ms yang sama.
 
 ## Penggunaan
 
@@ -196,6 +206,7 @@ Stepper `− / +` mengatur movetime custom (100–30000 ms, kelipatan 100) — n
    - Atur ELO dengan slider «‹›»
    - Pilih preset TIME CONTROL (OFF / 1+0 / 2+1 / 3+2 / 5+0 / 10+0)
    - Atur thinking time per langkah dengan stepper MS (− / +, 100–30000 ms)
+   - Atur batas kedalaman pencarian dengan stepper DEPTH (− / +, 1–30 ply)
    - Toggle AUTO untuk analisis otomatis
 4. Gunakan tab LINES untuk:
    - Lihat 3 kandidat langkah terbaik + bar probabilitasnya

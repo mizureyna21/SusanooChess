@@ -540,6 +540,10 @@ button { font-family: inherit; }
 .time-ms-value { font-size: 13px; font-weight: 700; color: var(--text); }
 .time-ms-unit { font-size: 8px; font-weight: 700; color: var(--text-3); }
 
+/* depth override is highlighted so it's clear it no longer follows
+   the preset / elo default */
+.time-ms-value.overridden { color: var(--accent); }
+
 /* switch row (auto analyze / eval bar) */
 .switch-row {
     display: flex;

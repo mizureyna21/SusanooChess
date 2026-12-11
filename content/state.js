@@ -59,8 +59,11 @@ window.SusanooState = {
     // Eng.TIME_PRESETS. caps how long the engine thinks per move so
     // the suggestion always arrives in time for fast games.
     // timeMovetime overrides the preset's default ms (user-stepped).
+    // timeDepth overrides the search depth ceiling (user-stepped);
+    // null = follow the preset / elo default.
     timePreset: 'off',
     timeMovetime: 600,
+    timeDepth: null,
 
     // play style (balanced / aggressive / defensive) — key into
     // Eng.PLAY_STYLES. changes contempt + multipv move selection.

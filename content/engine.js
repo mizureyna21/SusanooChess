@@ -97,13 +97,30 @@
     // resolve the effective movetime/depth for analyze() and watchdog.
     // time-control preset wins over the ELO config when active (not 'off').
     // returns { movetime, depth } where movetime may be null (no cap).
+    //
+    // T.timeDepth is the user's depth override (null = follow the preset /
+    // elo default). it acts as a CEILING, not a guarantee: with a movetime
+    // cap the search stops at whichever limit comes first, so raising depth
+    // on a 600ms preset just lets stockfish use the whole 600ms instead of
+    // stopping early at the preset's conservative depth.
     function effectiveTime(cfg) {
         const preset = TIME_PRESETS[T.timePreset];
+        let movetime, depth;
         if (preset && preset.movetime) {
-            const ms = (T.timeMovetime && T.timeMovetime > 0) ? T.timeMovetime : preset.movetime;
-            return { movetime: ms, depth: preset.depth };
+            movetime = (T.timeMovetime && T.timeMovetime > 0) ? T.timeMovetime : preset.movetime;
+            depth = preset.depth;
+        } else {
+            movetime = cfg.movetime || null;
+            depth = cfg.depth;
         }
-        return { movetime: cfg.movetime || null, depth: cfg.depth };
+        if (T.timeDepth) depth = T.timeDepth;
+        return { movetime, depth };
+    }
+
+    // effective depth for the current mode + level + override. single
+    // source of truth for the widget's depth readout.
+    function effectiveDepth() {
+        return effectiveTime(currentConfig()).depth;
     }
 
     const ELO_CONFIG = {
@@ -697,6 +714,7 @@
     window.SusanooEngine = {
         ELO_LEVELS, ELO_LABELS, ELO_CONFIG, COMBAT_CONFIG, PLAY_STYLES, TIME_PRESETS,
         initEngine, setElo, analyze, showMove, applyCombatConfig, analyzeEval,
-        setPlayStyle, orderLinesByRecommended, pickRecommendedMove
+        setPlayStyle, orderLinesByRecommended, pickRecommendedMove,
+        effectiveTime, effectiveDepth
     };
 })();

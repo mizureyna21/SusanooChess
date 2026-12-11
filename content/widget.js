@@ -202,6 +202,15 @@
                                     </div>
                                     <button class="time-ms-btn" type="button" id="time-ms-plus" aria-label="Increase thinking time">${icon('plus')}</button>
                                 </div>
+                                <div class="time-ms-row" id="depth-row">
+                                    <button class="time-ms-btn" type="button" id="depth-minus" aria-label="Decrease search depth">${icon('minus')}</button>
+                                    <div class="time-ms-display">
+                                        <span class="time-ms-label">DEPTH</span>
+                                        <span class="time-ms-value" id="depth-value">5</span>
+                                        <span class="time-ms-unit">PLY</span>
+                                    </div>
+                                    <button class="time-ms-btn" type="button" id="depth-plus" aria-label="Increase search depth">${icon('plus')}</button>
+                                </div>
                             </div>
                         </div>
                         <div class="panel-footer">
@@ -459,6 +468,19 @@
         }
     }
 
+    // show the depth that will actually be used. when the user has stepped
+    // it, the value is marked as overridden (accent color) so it's obvious
+    // it no longer follows the preset / elo default.
+    function renderDepth(widget) {
+        widget = widget || document.getElementById('susanoo-widget');
+        if (!widget) return;
+        const el = widget.querySelector('#depth-value');
+        if (!el) return;
+        const val = T.timeDepth || (Eng.effectiveDepth ? Eng.effectiveDepth() : '—');
+        el.textContent = val;
+        el.classList.toggle('overridden', !!T.timeDepth);
+    }
+
     // rank palette shared by the LINES list and the board arrows.
     // best move keeps the user's arrow color, runners-up are amber/red.
     function lineColors() {
@@ -545,6 +567,8 @@
             renderStrength(widget);
             Eng.setElo(String(Eng.ELO_LEVELS[currentEloIndex]));
             chrome.storage.local.set({ elo: String(Eng.ELO_LEVELS[currentEloIndex]) });
+            // the base depth follows the elo level — refresh the readout
+            renderDepth(widget);
             D.clearArrows();
             T.currentFen = '';  // force re-analysis on next poll
             updateInfoDisplay();
@@ -612,6 +636,9 @@
                     Eng.setElo(T.currentElo);
                     showStatusNotification('ACCOUNT MODE');
                 }
+                // combat/account have different base depths — refresh readout
+                renderDepth(widget);
+                updateInfoDisplay();
                 D.clearArrows();
                 T.currentFen = '';
                 chrome.storage.local.set({ engineMode: mode });
@@ -622,6 +649,8 @@
         // picking a preset loads its default movetime; stepping changes
         // the effective ms. OFF removes the cap entirely.
         const TIME_MS_MIN = 100, TIME_MS_MAX = 30000, TIME_MS_STEP = 100;
+        const DEPTH_MIN = 1, DEPTH_MAX = 30;
+
         function applyTimeControl() {
             const preset = Eng.TIME_PRESETS[T.timePreset] || Eng.TIME_PRESETS.off;
             const active = !!(preset && preset.movetime);
@@ -634,6 +663,7 @@
             if (msRow) msRow.style.display = active ? 'flex' : 'none';
             const msVal = widget.querySelector('#time-ms-value');
             if (msVal) msVal.textContent = T.timeMovetime;
+            renderDepth();
             D.clearArrows();
             T.currentFen = '';
             updateInfoDisplay();
@@ -644,7 +674,9 @@
                 T.timePreset = this.dataset.time;
                 const preset = Eng.TIME_PRESETS[T.timePreset];
                 if (preset && preset.movetime) T.timeMovetime = preset.movetime;
-                chrome.storage.local.set({ timePreset: T.timePreset, timeMovetime: T.timeMovetime });
+                // a preset carries its own depth — drop any manual override
+                T.timeDepth = null;
+                chrome.storage.local.set({ timePreset: T.timePreset, timeMovetime: T.timeMovetime, timeDepth: null });
                 applyTimeControl();
             });
         });
@@ -660,6 +692,25 @@
         const msPlus = widget.querySelector('#time-ms-plus');
         if (msMinus) msMinus.addEventListener('click', () => bumpTimeMs(-TIME_MS_STEP));
         if (msPlus) msPlus.addEventListener('click', () => bumpTimeMs(TIME_MS_STEP));
+
+        // depth stepper: overrides the search depth ceiling. useful in
+        // bullet, where the preset's conservative depth (8) leaves most
+        // of the time budget unused — raising it lets stockfish think
+        // deeper within the same movetime.
+        function bumpDepth(delta) {
+            const base = T.timeDepth || (Eng.effectiveDepth ? Eng.effectiveDepth() : DEPTH_MIN);
+            const next = Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, base + delta));
+            if (next === base && T.timeDepth) return;
+            T.timeDepth = next;
+            renderDepth();
+            chrome.storage.local.set({ timeDepth: T.timeDepth });
+            D.clearArrows();
+            T.currentFen = '';
+        }
+        const depthMinus = widget.querySelector('#depth-minus');
+        const depthPlus = widget.querySelector('#depth-plus');
+        if (depthMinus) depthMinus.addEventListener('click', () => bumpDepth(-1));
+        if (depthPlus) depthPlus.addEventListener('click', () => bumpDepth(1));
 
         // tab switching (text tabs at top).
         // we toggle both classList AND style.display because
@@ -787,7 +838,7 @@
 
     // restore saved preferences from chrome.storage.
     function loadWidgetSettings() {
-        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'linesMode'], (result) => {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'linesMode'], (result) => {
             const widget = document.getElementById('susanoo-widget');
             if (!widget) return;
 
@@ -854,6 +905,7 @@
             // restore time control preset + custom ms
             T.timePreset = result.timePreset || 'off';
             if (typeof result.timeMovetime === 'number' && result.timeMovetime > 0) T.timeMovetime = result.timeMovetime;
+            T.timeDepth = (typeof result.timeDepth === 'number' && result.timeDepth > 0) ? result.timeDepth : null;
             widget.querySelectorAll('.time-chip').forEach((c) => {
                 const on = c.dataset.time === T.timePreset;
                 c.classList.toggle('active', on);
@@ -866,6 +918,7 @@
                 if (msRow) msRow.style.display = active ? 'flex' : 'none';
                 const msVal = widget.querySelector('#time-ms-value');
                 if (msVal) msVal.textContent = T.timeMovetime;
+                renderDepth();
             }
 
             // restore eval bar (default: on)
@@ -941,7 +994,9 @@
         const infoTime = widget.querySelector('#info-time-control');
         if (infoTime) {
             const preset = (Eng.TIME_PRESETS && Eng.TIME_PRESETS[T.timePreset]) || { label: 'OFF', movetime: null };
-            infoTime.textContent = preset.movetime ? `${preset.label} · ${T.timeMovetime}MS` : 'OFF';
+            const depth = T.timeDepth || (Eng.effectiveDepth ? Eng.effectiveDepth() : '—');
+            const label = preset.movetime ? `${preset.label} · ${T.timeMovetime}MS` : 'OFF';
+            infoTime.textContent = `${label} · D${depth}`;
         }
     }
 
