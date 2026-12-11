@@ -104,6 +104,7 @@
 
         const widget = document.createElement('div');
         widget.id = 'susanoo-widget';
+        widget.setAttribute('popover', 'manual');
         widget.setAttribute('role', 'dialog');
         widget.setAttribute('aria-label', 'Susanoo Chess assistant');
         widget.innerHTML = `
@@ -307,6 +308,12 @@
             </div>
         `;
         document.body.appendChild(widget);
+        // promote to the browser top layer so chess.com overlays (move list
+        // highlights, promo banners) can never paint over the widget.
+        // manual popover = no light dismiss, no Esc close.
+        try {
+            if (typeof widget.showPopover === 'function') widget.showPopover();
+        } catch (_) { /* unsupported: max z-index fallback still applies */ }
         makeWidgetDraggable();
         setupWidgetEvents();
         loadWidgetSettings();
