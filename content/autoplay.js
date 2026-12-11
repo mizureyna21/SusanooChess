@@ -207,7 +207,13 @@
     }
 
     // find the promotion piece to click, or null while the picker is not up.
-    function findPromotionPiece(promo, moverWhite, toSq) {
+    // puzzle mode's picker does not always use game-style .piece.wq
+    // elements — choices can be buttons/imgs identified by alt text,
+    // image src, data attributes, or a single-letter label — so the
+    // matcher looks at all of those, and candidates are ranked by
+    // distance to where this promotion choice is expected to appear
+    // (the picker stacks Q,R,B,N starting at the destination square).
+    function findPromotionPiece(promo, moverWhite, toSq, rect) {
         const color = moverWhite ? 'w' : 'b';
         const token = color + promo; // e.g. 'wq'
         const names = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
@@ -215,32 +221,70 @@
 
         const matches = (el) => {
             const cls = el.classList ? Array.from(el.classList) : [];
-            const data = (el.dataset && ((el.dataset.piece || '') + ' ' + (el.dataset.promotion || ''))).toLowerCase();
-            const label = (el.getAttribute && el.getAttribute('aria-label')) || '';
-            const hay = data + ' ' + cls.join(' ').toLowerCase() + ' ' + label.toLowerCase();
-            return cls.includes(token) || data === token || data === promo ||
-                   (name && hay.includes(name));
+            const ds = el.dataset || {};
+            const dataVals = [ds.piece, ds.promotion, ds.pieceType, ds.piece_type, ds.promote, ds.value, ds.type]
+                .filter(Boolean).map(v => String(v).toLowerCase());
+            const attrs = ['aria-label', 'alt', 'title', 'src']
+                .map(a => el.getAttribute ? (el.getAttribute(a) || '') : '').join(' ');
+            const text = ((el.textContent || '').trim().toLowerCase());
+            const hay = (dataVals.join(' ') + ' ' + cls.join(' ') + ' ' + attrs + ' ' +
+                         (text.length <= 24 ? text : '')).toLowerCase();
+            return cls.includes(token) ||
+                   dataVals.some(v => v === token || v === promo || v === name) ||
+                   (name && hay.includes(name)) ||
+                   hay.includes('/' + token + '.') || hay.includes(token + '.png') ||
+                   text === promo;
         };
         const visible = (el) => {
             const r = el.getBoundingClientRect();
             return r.width > 4 && r.height > 4;
         };
 
-        // preferred: inside a promotion container
-        const containers = document.querySelectorAll('[class*="promotion"], [class*="promot"], [id*="promotion"]');
+        // expected picker position for this piece (stack starts at dest)
+        const order = ['q', 'r', 'b', 'n'];
+        const idx = Math.max(0, order.indexOf(promo));
+        const destRank = parseInt(toSq[1], 10);
+        const expectSq = toSq[0] + (moverWhite ? destRank - idx : destRank + idx);
+        const expectC = rect ? squareCenter(expectSq, rect) : null;
+        const nearest = (pool) => {
+            const hits = pool.filter(el => visible(el) && matches(el));
+            if (!hits.length) return null;
+            if (!expectC) return hits[0];
+            hits.sort((a, b) => {
+                const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+                const da = Math.hypot(ra.left + ra.width / 2 - expectC.x, ra.top + ra.height / 2 - expectC.y);
+                const db = Math.hypot(rb.left + rb.width / 2 - expectC.x, rb.top + rb.height / 2 - expectC.y);
+                return da - db;
+            });
+            return hits[0];
+        };
+
+        // preferred: inside a promotion/dialog/picker container
+        const containers = document.querySelectorAll(
+            '[class*="promotion"], [class*="promot"], [id*="promotion"], [class*="picker"], [class*="overlay"], [role="dialog"]');
         for (const c of containers) {
             if (!visible(c)) continue;
-            const pool = [c, ...c.querySelectorAll('*')];
-            const hit = pool.find(el => visible(el) && matches(el));
+            const hit = nearest([c, ...c.querySelectorAll('*')]);
             if (hit) return hit;
         }
 
-        // fallback: picker pieces rendered as .piece in the destination file
-        const file = 'abcdefgh'.indexOf(toSq[0]) + 1;
-        if (file > 0) {
-            const pool = document.querySelectorAll(`.piece.square-${file}1, .piece.square-${file}2, .piece.square-${file}3, .piece.square-${file}4, .piece.square-${file}5, .piece.square-${file}6, .piece.square-${file}7, .piece.square-${file}8`);
-            const hit = Array.from(pool).find(el => visible(el) && matches(el));
-            if (hit) return hit;
+        // fallback: any matching element in the destination file column,
+        // within picker-stack distance of the destination square
+        if (rect) {
+            const board = B.findBoard();
+            const destBox = B.sq2px(toSq, rect);
+            if (board && destBox) {
+                const pool = Array.from(board.querySelectorAll('*')).filter(el => {
+                    if (!visible(el)) return false;
+                    const r = el.getBoundingClientRect();
+                    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                    const inColumn = cx >= destBox.x - 2 && cx <= destBox.x + destBox.w + 2;
+                    const nearDest = Math.abs(cy - (destBox.y + destBox.h / 2)) <= destBox.h * 3.6;
+                    return inColumn && nearDest;
+                });
+                const hit = nearest(pool);
+                if (hit) return hit;
+            }
         }
         return null;
     }
@@ -252,23 +296,39 @@
         const moverWhite = from[1] === '7';
         for (let i = 0; i < 8; i++) {
             if (gen !== generation) return false;
-            const el = findPromotionPiece(promo, moverWhite, to);
+            const el = findPromotionPiece(promo, moverWhite, to, rect);
             if (el) { await clickElement(el); return true; }
             await wait(150);
         }
-        // no picker found: for queens the destination square itself is
-        // usually the queen choice — click it, then look once more in
-        // case that click merely opened the picker.
-        if (promo === 'q' && gen === generation) {
-            const c = squareCenter(to, rect);
+        // no picker element identified: the picker stacks its choices
+        // starting at the destination square (Q,R,B,N away from the
+        // promotion rank), so trusted-click the expected square for
+        // this piece — then look once more in case that click merely
+        // opened the picker. (synthetic clicks are not accepted here,
+        // which is why this fallback is trusted input, not clickAt.)
+        if (gen === generation) {
+            const order = ['q', 'r', 'b', 'n'];
+            const idx = Math.max(0, order.indexOf(promo));
+            const destRank = parseInt(to[1], 10);
+            const expectSq = to[0] + (moverWhite ? destRank - idx : destRank + idx);
+            const c = squareCenter(expectSq, rect);
             if (c) {
-                clickAt(elementAt(board, c.x, c.y), c.x, c.y);
+                const cx = Math.round(c.x), cy = Math.round(c.y);
+                const ok = await trustedSequence([
+                    { type: 'move', x: cx, y: cy },
+                    { type: 'press', x: cx, y: cy },
+                    { type: 'release', x: cx, y: cy }
+                ]);
+                if (!ok) clickAt(elementAt(board, c.x, c.y), c.x, c.y);
                 for (let i = 0; i < 4; i++) {
                     await wait(150);
                     if (gen !== generation) return false;
-                    const el2 = findPromotionPiece(promo, moverWhite, to);
+                    const el2 = findPromotionPiece(promo, moverWhite, to, rect);
                     if (el2) { await clickElement(el2); return true; }
                 }
+                // a trusted click was dispatched at the expected choice
+                // square; the caller's FEN verification confirms the result
+                return true;
             }
         }
         return false;
@@ -322,6 +382,10 @@
             await wait(400);
             if (aborted()) return 'abort';
             if (promo) {
+                // auto-promote settings (game/analysis) may already have
+                // turned the pawn into the right piece — do not poke the
+                // new piece with extra clicks in that case
+                if (promotionDone()) return 'done';
                 const clicked = await handlePromotion(promo, from, to, rect, gen, board);
                 if (clicked) return 'done';
                 if (aborted()) return 'abort';
@@ -426,6 +490,7 @@
         if (aborted()) return false;
 
         if (promo) {
+            if (promotionDone()) return true;
             const clicked = await handlePromotion(promo, from, to, rect, gen, board);
             if (clicked) return true;
             if (aborted()) return false;
