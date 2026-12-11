@@ -67,6 +67,7 @@
         last: '<path d="M13 7l5 5-5 5M6 7l5 5-5 5"/>',
         hide: '<path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 9 7a11 11 0 0 1-2.2 3.3M6.4 6.6A12.6 12.6 0 0 0 3 12c0 2.5 4 7 9 7a9.9 9.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
         auto: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+        play: '<path d="M7 4l13 8-13 8V4Z"/>',
         highlight: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>',
         scale: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8 2 15h6L5 8ZM19 8l-3 7h6l-3-7Z"/>',
         sword: '<path d="M4 20l4-1 10-10 1-5-5 1L4 15l-1 4Z"/><path d="M14 6l4 4"/>',
@@ -217,6 +218,11 @@
                             <button class="switch-row" type="button" id="auto-btn" role="switch" aria-checked="true">
                                 <span class="switch-icon">${icon('auto')}</span>
                                 <span class="switch-copy"><span class="switch-title">Auto analyze</span><span class="switch-desc">Suggest moves as the game runs</span></span>
+                                <span class="switch-track"><span class="switch-thumb"></span></span>
+                            </button>
+                            <button class="switch-row" type="button" id="autoplay-btn" role="switch" aria-checked="false" aria-label="Auto play suggested moves">
+                                <span class="switch-icon">${icon('play')}</span>
+                                <span class="switch-copy"><span class="switch-title">Auto play</span><span class="switch-desc">Play the suggested move for you</span></span>
                                 <span class="switch-track"><span class="switch-thumb"></span></span>
                             </button>
                             <button class="text-btn" type="button" id="hide-btn">${icon('hide')}<span>Hide widget</span></button>
@@ -612,6 +618,14 @@
             const active = this.getAttribute('aria-checked') !== 'true';
             this.setAttribute('aria-checked', active ? 'true' : 'false');
             showStatusNotification(active ? 'AUTO: ON' : 'AUTO: OFF');
+        });
+
+        // auto play toggle: plays the recommended move without the user
+        // moving the mouse. runtime-only — never restored from storage,
+        // so it always starts OFF after a page load.
+        const autoplayBtn = widget.querySelector('#autoplay-btn');
+        if (autoplayBtn) autoplayBtn.addEventListener('click', function () {
+            setAutoPlay(this.getAttribute('aria-checked') !== 'true');
         });
 
         // mode switching: account / combat / threat (mutually exclusive).
@@ -1036,9 +1050,20 @@
         if (ib) ib.textContent = fmtInfo(acc.b);
     }
 
+    // set auto play on/off and sync the switch. used by the switch
+    // itself and by autoplay.js when a move fails to register.
+    function setAutoPlay(on, message) {
+        T.autoPlay = !!on;
+        const btn = document.querySelector('#autoplay-btn');
+        if (btn) btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (window.SusanooAutoPlay) window.SusanooAutoPlay.setEnabled(!!on);
+        showStatusNotification(message || (on ? 'AUTOPLAY: ON' : 'AUTOPLAY: OFF'));
+    }
+
     // public API — other modules call these to update the widget
     window.SusanooWidget = {
         createFloatingWidget, updateStatus, showStatusNotification,
-        updateInfoDisplay, updateAccuracy, updateCandidateLines: renderCandidateLines
+        updateInfoDisplay, updateAccuracy, updateCandidateLines: renderCandidateLines,
+        setAutoPlay
     };
 })();

@@ -517,6 +517,9 @@
                             // (play style + deliberate weakness) and draw it.
                             const lines = updateCandidateLines();
                             T.recommendedMove = pickRecommendedMove(lines, match[1], currentConfig());
+                            // record which position this recommendation belongs
+                            // to, so auto play never plays a stale move.
+                            T.recommendedFen = T.analyzedFen || T.currentFen || null;
                             showMove(T.recommendedMove);
                         }
                         T.analyzing = false;
@@ -621,6 +624,9 @@
         // reset candidate collection + record score perspective
         // (info score lines are from the side-to-move's perspective)
         pvResults = {};
+        T.analyzedFen = fen;
+        T.recommendedFen = null;
+        T.recommendedMove = null;
         T.lastEval = null;
         T.evalTurn = fen.split(' ')[1] || 'w';
         T.stockfishWorker.postMessage(`position fen ${fen}`);
@@ -695,6 +701,9 @@
         startAnalyzeWatchdog();
         // reset eval collection + record score perspective
         pvResults = {};
+        T.analyzedFen = fen;
+        T.recommendedFen = null;
+        T.recommendedMove = null;
         T.lastEval = null;
         T.evalTurn = fen.split(' ')[1] || 'w';
         T.stockfishWorker.postMessage(`position fen ${fen}`);

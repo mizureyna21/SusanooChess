@@ -4,7 +4,8 @@
 //
 // this is the last file loaded (see manifest.json content_scripts
 // order). by the time this runs, all other modules are ready:
-//   state.js → board.js → drawing.js → engine.js → widget.js
+//   state.js → board.js → drawing.js → evalbar.js → accuracy.js →
+//   engine.js → autoplay.js → widget.js
 //
 // this file does three things:
 //   1. runs the monitor loop (polls the board every 100ms)
@@ -90,6 +91,9 @@
                 // clear stale candidate lines from the previous game
                 T.candidateLines = [];
                 T.recommendedMove = null;
+                T.recommendedFen = null;
+                T.analyzedFen = null;
+                if (window.SusanooAutoPlay) window.SusanooAutoPlay.cancel();
                 if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 // reset castling tracking for the new game
                 T.castleWhiteKingMoved = T.castleBlackKingMoved = false;
@@ -125,6 +129,9 @@
                 T.pendingArrows = [];
                 T.candidateLines = [];
                 T.recommendedMove = null;
+                T.recommendedFen = null;
+                T.analyzedFen = null;
+                if (window.SusanooAutoPlay) window.SusanooAutoPlay.cancel();
                 if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 D.clearArrows();
 
@@ -153,6 +160,14 @@
             // our turn, no arrows, not analyzing — trigger analysis
             if (isMyTurn && T.pendingArrows.length === 0 && T.arrows.length === 0 && !T.analyzing) {
                 Eng.analyze(fen);
+            }
+
+            // auto play: on our turn, play the recommendation once the
+            // search for exactly this position has finished. autoplay.js
+            // owns the stale-move and failure guards.
+            if (window.SusanooAutoPlay) {
+                if (isMyTurn) window.SusanooAutoPlay.tryPlay();
+                else window.SusanooAutoPlay.cancel();
             }
         } catch (err) {
             console.error('[Susanoo] monitor error', err);

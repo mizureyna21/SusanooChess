@@ -34,6 +34,13 @@ window.SusanooState = {
     candidateLines: [],
     showAllLines: true,   // true = draw all candidates, false = best only
     recommendedMove: null, // the move we actually suggest (play-style/weakness pick)
+    analyzedFen: null,     // fen of the latest analyze() search (stale-move guard)
+    recommendedFen: null,  // fen recommendedMove was computed for
+
+    // auto play — when ON, the recommended move is played automatically
+    // (no mouse movement from the user). runtime-only on purpose: it is
+    // NOT persisted, so it always starts OFF after a page load.
+    autoPlay: false,
 
     // board DOM references (cached to avoid re-querying every 100ms)
     boardElement: null,

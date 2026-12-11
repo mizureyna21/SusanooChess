@@ -3,7 +3,7 @@
   "name": "Susanoo Chess - Chess Engine",
   "version": "2.1.0",
   "description": "Chess analysis with Stockfish WASM - by Susanoo",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "debugger"],
   "host_permissions": ["*://*.chess.com/*"],
   "background": {
     "service_worker": "background/service-worker.js"
@@ -19,6 +19,7 @@
         "content/evalbar.js",
         "content/accuracy.js",
         "content/engine.js",
+        "content/autoplay.js",
         "content/widget.js",
         "content/content.js"
       ],
