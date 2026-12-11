@@ -1,0 +1,815 @@
+// ============================================================
+// susanoo :: floating widget UI
+// ============================================================
+//
+// the main dashboard that floats on top of chess.com.
+// handles every user interaction:
+//   - tab navigation (engine, info, style, arrow, eval)
+//   - elo stepper with level labels
+//   - mode switching (account / combat / threat)
+//   - time-control presets + custom thinking time
+//   - arrow mode, arrow color, play style, eval bar, theme
+//   - drag-to-move, minimize, hide
+//   - settings persistence via chrome.storage
+//
+// the widget is injected as a raw HTML string (no framework).
+// chess.com's CSS is aggressive, so we load our own stylesheet
+// and fight back with !important where needed in widget.css.
+//
+// === ADDING A NEW TAB ===
+//
+// 1. add a button.widget-tab with data-tab and role="tab"
+// 2. add a .tab-content with matching data-content
+// 3. the generic tab handler wires it up automatically
+//
+// === SETTINGS PERSISTENCE ===
+//
+// all user preferences are saved to chrome.storage.local:
+//   elo, arrowMode, arrowColor, theme, engineMode,
+//   playStyle, evalBar, timePreset, timeMovetime
+// loadWidgetSettings() restores them on page load.
+//
+// === WHAT NOT TO CHANGE ===
+//
+// - the widget ID ('susanoo-widget') — CSS and other modules
+//   reference it by ID for theme application
+// - the data-theme attribute on #susanoo-widget — that's how
+//   CSS custom properties switch between themes
+// - the .tab-content display toggling logic — we use both
+//   classList AND inline style.display because chess.com's
+//   CSS can override one but not both
+// ============================================================
+
+(function () {
+    const T = window.SusanooState;
+    const B = window.SusanooBoard;
+    const D = window.SusanooDraw;
+    const Eng = window.SusanooEngine;
+
+    // tracks which elo level is selected in the stepper.
+    // index into Eng.ELO_LEVELS and Eng.ELO_LABELS arrays.
+    let currentEloIndex = 0;
+
+    // --- inline SVG icon set ---------------------------------
+    // one family, 24x24 viewBox, 1.75 stroke, round joins.
+    // icons are decorative here; labels/aria carry the meaning.
+    const ICONS = {
+        engine: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        style: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        arrow: '<path d="M7 17 17 7M9 7h8v8"/>',
+        eval: '<path d="M5 19V9M12 19V5M19 19v-6"/>',
+        minimize: '<path d="M6 12h12"/>',
+        restore: '<path d="M6 9h12M6 15h12"/>',
+        first: '<path d="M11 7 6 12l5 5M18 7l-5 5 5 5"/>',
+        prev: '<path d="M15 7l-5 5 5 5"/>',
+        next: '<path d="M9 7l5 5-5 5"/>',
+        last: '<path d="M13 7l5 5-5 5M6 7l5 5-5 5"/>',
+        hide: '<path d="M3 3l18 18"/><path d="M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 9 7a11 11 0 0 1-2.2 3.3M6.4 6.6A12.6 12.6 0 0 0 3 12c0 2.5 4 7 9 7a9.9 9.9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+        auto: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+        highlight: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>',
+        scale: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8 2 15h6L5 8ZM19 8l-3 7h6l-3-7Z"/>',
+        sword: '<path d="M4 20l4-1 10-10 1-5-5 1L4 15l-1 4Z"/><path d="M14 6l4 4"/>',
+        shield: '<path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+        off: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+        on: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+        minus: '<path d="M6 12h12"/>',
+        plus: '<path d="M12 6v12M6 12h12"/>',
+        activity: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        crown: '<path d="M4 8l4 3 4-6 4 6 4-3-2 10H6L4 8Z"/>'
+    };
+
+    function icon(name, cls) {
+        return `<svg class="${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ''}</svg>`;
+    }
+
+    // apply theme by setting data-theme on the widget root.
+    // CSS custom properties in widget.css handle the rest.
+    function applyTheme(theme) {
+        const widget = document.getElementById('susanoo-widget');
+        if (widget) widget.setAttribute('data-theme', theme || 'dark');
+    }
+
+    // build and inject the entire widget into the page.
+    // kept as one template string to avoid build tooling.
+    function createFloatingWidget() {
+        if (document.getElementById('susanoo-widget')) return;
+
+        // load our stylesheet — must be a separate file because
+        // inline styles can't handle :hover, transitions, etc.
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = chrome.runtime.getURL('content/widget.css');
+        document.head.appendChild(link);
+
+        const widget = document.createElement('div');
+        widget.id = 'susanoo-widget';
+        widget.setAttribute('role', 'dialog');
+        widget.setAttribute('aria-label', 'Susanoo Chess assistant');
+        widget.innerHTML = `
+            <div class="widget-header">
+                <div class="widget-brand">
+                    <span class="widget-brand-mark">${icon('crown')}</span>
+                    <span class="widget-title">SUSANOO</span>
+                    <span class="widget-status connected" id="widget-status-dot" role="img" aria-label="Engine connected"></span>
+                </div>
+                <span class="widget-header-spacer"></span>
+                <button class="widget-minimize" type="button" title="Minimize" aria-label="Minimize widget" aria-expanded="true" aria-controls="widget-body">${icon('minimize')}</button>
+            </div>
+            <div class="widget-body" id="widget-body">
+                <div class="widget-tabs" role="tablist" aria-label="Widget sections">
+                    <button class="widget-tab active" type="button" role="tab" id="tab-engine" aria-selected="true" aria-controls="panel-engine" data-tab="engine" title="Engine">${icon('engine')}<span>ENGINE</span></button>
+                    <button class="widget-tab" type="button" role="tab" id="tab-info" aria-selected="false" tabindex="-1" aria-controls="panel-info" data-tab="info" title="Info">${icon('info')}<span>INFO</span></button>
+                    <button class="widget-tab" type="button" role="tab" id="tab-style" aria-selected="false" tabindex="-1" aria-controls="panel-style" data-tab="style" title="Play style">${icon('style')}<span>STYLE</span></button>
+                    <button class="widget-tab" type="button" role="tab" id="tab-arrow" aria-selected="false" tabindex="-1" aria-controls="panel-arrow" data-tab="arrow" title="Arrows">${icon('arrow')}<span>ARROW</span></button>
+                    <button class="widget-tab" type="button" role="tab" id="tab-eval" aria-selected="false" tabindex="-1" aria-controls="panel-eval" data-tab="eval" title="Eval and theme">${icon('eval')}<span>EVAL</span></button>
+                </div>
+                <div class="tab-content-container">
+                    <!-- ENGINE: mode, strength, time control, actions -->
+                    <div class="tab-content active" role="tabpanel" id="panel-engine" aria-labelledby="tab-engine" data-content="engine">
+                        <div class="widget-modes" role="group" aria-label="Engine mode">
+                            <button class="mode-btn account active" type="button" data-mode="account" aria-pressed="true">ACCOUNT</button>
+                            <button class="mode-btn combat" type="button" data-mode="combat" aria-pressed="false">COMBAT</button>
+                            <button class="mode-btn threat" type="button" data-mode="threat" aria-pressed="false">THREAT</button>
+                        </div>
+                        <div class="widget-elo">
+                            <span class="section-label" id="elo-label-heading">ENGINE STRENGTH</span>
+                            <div class="elo-slider" role="group" aria-labelledby="elo-label-heading">
+                                <button class="elo-arrow" type="button" data-action="first" aria-label="Lowest strength">${icon('first')}</button>
+                                <button class="elo-arrow" type="button" data-action="prev" aria-label="Decrease strength">${icon('prev')}</button>
+                                <div class="elo-display" aria-live="polite">
+                                    <span class="elo-value" id="elo-value">1000</span>
+                                    <span class="elo-label" id="elo-label">BRONZE</span>
+                                </div>
+                                <button class="elo-arrow" type="button" data-action="next" aria-label="Increase strength">${icon('next')}</button>
+                                <button class="elo-arrow" type="button" data-action="last" aria-label="Highest strength">${icon('last')}</button>
+                            </div>
+                        </div>
+                        <div class="time-section">
+                            <span class="section-label">TIME CONTROL</span>
+                            <div class="time-grid" role="group" aria-label="Time control preset">
+                                <button class="time-chip active" type="button" data-time="off" aria-pressed="true">OFF</button>
+                                <button class="time-chip" type="button" data-time="bullet10" aria-pressed="false">1+0</button>
+                                <button class="time-chip" type="button" data-time="bullet21" aria-pressed="false">2+1</button>
+                                <button class="time-chip" type="button" data-time="blitz32" aria-pressed="false">3+2</button>
+                                <button class="time-chip" type="button" data-time="blitz50" aria-pressed="false">5+0</button>
+                                <button class="time-chip" type="button" data-time="rapid10" aria-pressed="false">10+0</button>
+                            </div>
+                            <div class="time-ms-row" id="time-ms-row" style="display:none">
+                                <button class="time-ms-btn" type="button" id="time-ms-minus" aria-label="Decrease thinking time">${icon('minus')}</button>
+                                <div class="time-ms-display">
+                                    <span class="time-ms-label">THINKING</span>
+                                    <span class="time-ms-value" id="time-ms-value">600</span>
+                                    <span class="time-ms-unit">MS</span>
+                                </div>
+                                <button class="time-ms-btn" type="button" id="time-ms-plus" aria-label="Increase thinking time">${icon('plus')}</button>
+                            </div>
+                        </div>
+                        <div class="widget-actions">
+                            <button class="action-btn hide" type="button" id="hide-btn">${icon('hide')}<span>HIDE</span></button>
+                            <button class="action-btn auto active" type="button" id="auto-btn" aria-pressed="true">${icon('auto')}<span>AUTO</span></button>
+                        </div>
+                    </div>
+
+                    <!-- INFO: read-only status -->
+                    <div class="tab-content" role="tabpanel" id="panel-info" aria-labelledby="tab-info" data-content="info" style="display:none">
+                        <div class="info-container">
+                            <div class="info-section">
+                                <div class="info-section-header">
+                                    <span class="info-section-icon">${icon('engine')}</span>
+                                    <span class="info-section-title">Engine</span>
+                                </div>
+                                <div class="info-section-body">
+                                    <div class="info-row"><span class="info-label">ENGINE</span><span class="info-value highlight">STOCKFISH (LOCAL)</span></div>
+                                    <div class="info-row"><span class="info-label">STATUS</span><span class="info-value" id="info-status"><span class="status-dot connected"></span><span class="status-text">Connected</span></span></div>
+                                    <div class="info-row"><span class="info-label">CURRENT ELO</span><span class="info-value highlight" id="info-elo">1000</span></div>
+                                    <div class="info-row"><span class="info-label">ELO RANGE</span><span class="info-value">1000 — 3000</span></div>
+                                    <div class="info-row"><span class="info-label">TIME</span><span class="info-value highlight" id="info-time-control">OFF</span></div>
+                                </div>
+                            </div>
+                            <div class="info-section">
+                                <div class="info-section-header">
+                                    <span class="info-section-icon">${icon('target')}</span>
+                                    <span class="info-section-title">Display</span>
+                                </div>
+                                <div class="info-section-body">
+                                    <div class="info-row"><span class="info-label">ARROW MODE</span><span class="info-value" id="info-arrow-mode">Arrow</span></div>
+                                    <div class="info-row"><span class="info-label">ARROW COLOR</span><span class="info-value" id="info-arrow-color"><span class="color-indicator" style="background:#00f2ff;"></span><span>Cyan</span></span></div>
+                                    <div class="info-row"><span class="info-label">PLAY STYLE</span><span class="info-value highlight" id="info-play-style">Balanced</span></div>
+                                    <div class="info-row"><span class="info-label">VERSION</span><span class="info-value"><span class="info-version-badge"><span class="info-version-dot"></span>v2.0</span></span></div>
+                                </div>
+                            </div>
+                            <div class="info-section">
+                                <div class="info-section-header">
+                                    <span class="info-section-icon">${icon('activity')}</span>
+                                    <span class="info-section-title">Live Accuracy</span>
+                                </div>
+                                <div class="info-section-body">
+                                    <div class="info-row"><span class="info-label">WHITE</span><span class="info-value highlight" id="info-acc-white">—</span></div>
+                                    <div class="info-row"><span class="info-label">BLACK</span><span class="info-value highlight" id="info-acc-black">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STYLE: play style picker -->
+                    <div class="tab-content" role="tabpanel" id="panel-style" aria-labelledby="tab-style" data-content="style" style="display:none">
+                        <div class="arrow-section">
+                            <span class="section-label">PLAY STYLE</span>
+                            <div class="style-grid" role="group" aria-label="Play style">
+                                <button class="style-card active" type="button" data-style="balanced" aria-pressed="true">
+                                    <span class="arrow-mode-icon">${icon('scale')}</span>
+                                    <span class="style-copy"><span class="arrow-mode-title">BALANCED</span><span class="arrow-mode-desc">Always the best move</span></span>
+                                </button>
+                                <button class="style-card" type="button" data-style="aggressive" aria-pressed="false">
+                                    <span class="arrow-mode-icon">${icon('sword')}</span>
+                                    <span class="style-copy"><span class="arrow-mode-title">AGGRESSIVE</span><span class="arrow-mode-desc">Prefers captures, sharp play</span></span>
+                                </button>
+                                <button class="style-card" type="button" data-style="defensive" aria-pressed="false">
+                                    <span class="arrow-mode-icon">${icon('shield')}</span>
+                                    <span class="style-copy"><span class="arrow-mode-title">DEFENSIVE</span><span class="arrow-mode-desc">Solid and quiet, avoids risk</span></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ARROW: mode + color -->
+                    <div class="tab-content" role="tabpanel" id="panel-arrow" aria-labelledby="tab-arrow" data-content="arrow" style="display:none">
+                        <div class="arrow-section">
+                            <span class="section-label">ARROW MODE</span>
+                            <div class="arrow-mode-grid" role="group" aria-label="Arrow mode">
+                                <button class="arrow-mode-card" type="button" data-mode="highlight" aria-pressed="false">
+                                    <span class="arrow-mode-icon">${icon('highlight')}</span>
+                                    <span class="arrow-mode-title">HIGHLIGHT</span>
+                                    <span class="arrow-mode-desc">Square highlights</span>
+                                </button>
+                                <button class="arrow-mode-card active" type="button" data-mode="arrow" aria-pressed="true">
+                                    <span class="arrow-mode-icon">${icon('arrow')}</span>
+                                    <span class="arrow-mode-title">ARROW</span>
+                                    <span class="arrow-mode-desc">Directional arrows</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="arrow-section">
+                            <span class="section-label">ARROW COLOR</span>
+                            <div class="arrow-color-grid" role="group" aria-label="Arrow color">
+                                <button class="arrow-color-card selected" type="button" data-color="#00f2ff" aria-label="Cyan" aria-pressed="true"><span class="arrow-color-preview" style="background:#00f2ff;"></span><span class="arrow-color-name">CYAN</span></button>
+                                <button class="arrow-color-card" type="button" data-color="#00ff88" aria-label="Green" aria-pressed="false"><span class="arrow-color-preview" style="background:#00ff88;"></span><span class="arrow-color-name">GREEN</span></button>
+                                <button class="arrow-color-card" type="button" data-color="#ff00ff" aria-label="Magenta" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff00ff;"></span><span class="arrow-color-name">MAGENTA</span></button>
+                                <button class="arrow-color-card" type="button" data-color="#ffff00" aria-label="Yellow" aria-pressed="false"><span class="arrow-color-preview" style="background:#ffff00;"></span><span class="arrow-color-name">YELLOW</span></button>
+                                <button class="arrow-color-card" type="button" data-color="#ff8800" aria-label="Orange" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff8800;"></span><span class="arrow-color-name">ORANGE</span></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EVAL: eval bar toggle + theme picker -->
+                    <div class="tab-content" role="tabpanel" id="panel-eval" aria-labelledby="tab-eval" data-content="eval" style="display:none">
+                        <div class="eval-section">
+                            <span class="section-label">EVALUATION BAR</span>
+                            <div class="eval-toggle-grid" role="group" aria-label="Evaluation bar">
+                                <button class="eval-toggle-card" type="button" data-eval="off" aria-pressed="false">
+                                    <span class="eval-toggle-icon">${icon('off')}</span>
+                                    <span class="eval-toggle-title">OFF</span>
+                                    <span class="eval-toggle-desc">Hide the bar</span>
+                                </button>
+                                <button class="eval-toggle-card active" type="button" data-eval="on" aria-pressed="true">
+                                    <span class="eval-toggle-icon">${icon('on')}</span>
+                                    <span class="eval-toggle-title">ON</span>
+                                    <span class="eval-toggle-desc">Live next to the board</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="eval-section">
+                            <span class="section-label">THEME</span>
+                            <div class="theme-grid-compact" role="group" aria-label="Theme">
+                                <button class="theme-card active" type="button" data-theme="dark" aria-pressed="true"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #22d3ee 100%);"></span><span class="theme-name-compact">DARK</span></button>
+                                <button class="theme-card" type="button" data-theme="light" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #f4f6fa 0%, #0e7490 100%);"></span><span class="theme-name-compact">LIGHT</span></button>
+                                <button class="theme-card" type="button" data-theme="purple" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #c084fc 100%);"></span><span class="theme-name-compact">PURPLE</span></button>
+                                <button class="theme-card" type="button" data-theme="green" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #34d399 100%);"></span><span class="theme-name-compact">GREEN</span></button>
+                                <button class="theme-card" type="button" data-theme="orange" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #fb923c 100%);"></span><span class="theme-name-compact">ORANGE</span></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- live accuracy: always visible, updates per move -->
+                <div class="accuracy-strip" aria-live="polite">
+                    <div class="accuracy-col" id="acc-col-white">
+                        <span class="accuracy-name" id="acc-name-white">WHITE</span>
+                        <span class="accuracy-pct" id="acc-white">—</span>
+                        <span class="accuracy-cnt" id="acc-white-cnt"></span>
+                    </div>
+                    <div class="accuracy-col" id="acc-col-black">
+                        <span class="accuracy-name" id="acc-name-black">BLACK</span>
+                        <span class="accuracy-pct" id="acc-black">—</span>
+                        <span class="accuracy-cnt" id="acc-black-cnt"></span>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(widget);
+        makeWidgetDraggable();
+        setupWidgetEvents();
+        loadWidgetSettings();
+        // initialise the accuracy strip labels (YOU / WHITE / BLACK)
+        if (window.SusanooAccuracy && window.SusanooAccuracy.getState) {
+            updateAccuracy(window.SusanooAccuracy.getState());
+        }
+    }
+
+    // drag-to-move: pointer events on the header track position.
+    // we set right:auto so the widget doesn't fight its default
+    // CSS positioning during a drag.
+    function makeWidgetDraggable() {
+        const widget = document.getElementById('susanoo-widget');
+        const header = widget.querySelector('.widget-header');
+        let isDragging = false, startX, startY, startLeft, startTop;
+
+        function onStart(x, y) {
+            isDragging = true;
+            widget.classList.add('dragging');
+            const rect = widget.getBoundingClientRect();
+            startX = x; startY = y;
+            startLeft = rect.left; startTop = rect.top;
+        }
+
+        function onMove(x, y) {
+            if (!isDragging) return;
+            widget.style.left = (startLeft + x - startX) + 'px';
+            widget.style.top = (startTop + y - startY) + 'px';
+            widget.style.right = 'auto';
+        }
+
+        function onEnd() {
+            if (isDragging) { isDragging = false; widget.classList.remove('dragging'); }
+        }
+
+        header.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.widget-minimize')) return;
+            onStart(e.clientX, e.clientY);
+            e.preventDefault();
+        });
+        document.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+        document.addEventListener('mouseup', onEnd);
+
+        header.addEventListener('touchstart', (e) => {
+            if (e.target.closest('.widget-minimize')) return;
+            const touch = e.touches[0];
+            onStart(touch.clientX, touch.clientY);
+            e.preventDefault();
+        }, { passive: false });
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            onMove(e.touches[0].clientX, e.touches[0].clientY);
+            e.preventDefault();
+        }, { passive: false });
+        document.addEventListener('touchend', onEnd);
+    }
+
+    // activate a tab and its panel. keeps aria state in sync.
+    function activateTab(widget, tabName, focus) {
+        widget.querySelectorAll('.widget-tab').forEach((tab) => {
+            const on = tab.dataset.tab === tabName;
+            tab.classList.toggle('active', on);
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+            if (on && focus) tab.focus();
+        });
+        widget.querySelectorAll('.tab-content').forEach((panel) => {
+            const on = panel.dataset.content === tabName;
+            panel.classList.toggle('active', on);
+            panel.style.display = on ? 'block' : 'none';
+        });
+    }
+
+    // wire up all interactive elements in the widget.
+    function setupWidgetEvents() {
+        const widget = document.getElementById('susanoo-widget');
+
+        // sync the elo display (number + label) with currentEloIndex,
+        // push the new value to the engine, and persist it.
+        // also clears arrows because the old suggestion is invalid.
+        function updateEloDisplay() {
+            const eloValue = widget.querySelector('#elo-value');
+            const eloLabel = widget.querySelector('#elo-label');
+            if (eloValue) eloValue.textContent = Eng.ELO_LEVELS[currentEloIndex];
+            if (eloLabel) eloLabel.textContent = Eng.ELO_LABELS[currentEloIndex];
+            Eng.setElo(String(Eng.ELO_LEVELS[currentEloIndex]));
+            chrome.storage.local.set({ elo: String(Eng.ELO_LEVELS[currentEloIndex]) });
+            D.clearArrows();
+            T.currentFen = '';  // force re-analysis on next poll
+            updateInfoDisplay();
+        }
+
+        // elo stepper: first/prev/next/last navigate strength levels.
+        widget.querySelectorAll('.elo-arrow').forEach((arrow) => {
+            arrow.addEventListener('click', function () {
+                const action = this.dataset.action;
+                if (action === 'first') currentEloIndex = 0;
+                else if (action === 'prev') currentEloIndex = Math.max(0, currentEloIndex - 1);
+                else if (action === 'next') currentEloIndex = Math.min(Eng.ELO_LEVELS.length - 1, currentEloIndex + 1);
+                else if (action === 'last') currentEloIndex = Eng.ELO_LEVELS.length - 1;
+                updateEloDisplay();
+            });
+        });
+
+        // minimize: collapses the widget body, keeps header visible.
+        widget.querySelector('.widget-minimize').addEventListener('click', function () {
+            const minimized = widget.classList.toggle('minimized');
+            this.setAttribute('aria-expanded', minimized ? 'false' : 'true');
+            this.setAttribute('aria-label', minimized ? 'Expand widget' : 'Minimize widget');
+            this.title = minimized ? 'Expand' : 'Minimize';
+            this.innerHTML = icon(minimized ? 'restore' : 'minimize');
+        });
+
+        // hide: fully hides the widget until the page reloads.
+        const hideBtn = widget.querySelector('#hide-btn');
+        if (hideBtn) hideBtn.addEventListener('click', () => widget.classList.add('hidden'));
+
+        // auto mode toggle: when active, the engine analyzes automatically.
+        const autoBtn = widget.querySelector('#auto-btn');
+        if (autoBtn) autoBtn.addEventListener('click', function () {
+            const active = this.classList.toggle('active');
+            this.setAttribute('aria-pressed', active ? 'true' : 'false');
+            showStatusNotification(active ? 'AUTO: ON' : 'AUTO: OFF');
+        });
+
+        // mode switching: account / combat / threat (mutually exclusive).
+        // combat uses the stronger COMBAT_CONFIG; threat is a placeholder.
+        widget.querySelectorAll('.mode-btn').forEach((btn) => {
+            btn.addEventListener('click', function () {
+                const mode = this.dataset.mode || 'account';
+                widget.querySelectorAll('.mode-btn').forEach((b) => {
+                    b.classList.remove('active');
+                    b.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-pressed', 'true');
+                T.currentMode = mode;
+                T.combatMode = (mode === 'combat');
+                if (T.combatMode) {
+                    Eng.applyCombatConfig();
+                    showStatusNotification('COMBAT MODE: ON');
+                } else if (mode === 'threat') {
+                    showStatusNotification('THREAT MODE');
+                } else {
+                    Eng.setElo(T.currentElo);
+                    showStatusNotification('ACCOUNT MODE');
+                }
+                D.clearArrows();
+                T.currentFen = '';
+                chrome.storage.local.set({ engineMode: mode });
+            });
+        });
+
+        // time control: preset chips + custom thinking-time stepper.
+        // picking a preset loads its default movetime; stepping changes
+        // the effective ms. OFF removes the cap entirely.
+        const TIME_MS_MIN = 100, TIME_MS_MAX = 30000, TIME_MS_STEP = 100;
+        function applyTimeControl() {
+            const preset = Eng.TIME_PRESETS[T.timePreset] || Eng.TIME_PRESETS.off;
+            const active = !!(preset && preset.movetime);
+            widget.querySelectorAll('.time-chip').forEach((c) => {
+                const on = c.dataset.time === T.timePreset;
+                c.classList.toggle('active', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            const msRow = widget.querySelector('#time-ms-row');
+            if (msRow) msRow.style.display = active ? 'flex' : 'none';
+            const msVal = widget.querySelector('#time-ms-value');
+            if (msVal) msVal.textContent = T.timeMovetime;
+            D.clearArrows();
+            T.currentFen = '';
+            updateInfoDisplay();
+            showStatusNotification(active ? `TIME: ${preset.label} · ${T.timeMovetime}MS` : 'TIME CONTROL: OFF');
+        }
+        widget.querySelectorAll('.time-chip').forEach((chip) => {
+            chip.addEventListener('click', function () {
+                T.timePreset = this.dataset.time;
+                const preset = Eng.TIME_PRESETS[T.timePreset];
+                if (preset && preset.movetime) T.timeMovetime = preset.movetime;
+                chrome.storage.local.set({ timePreset: T.timePreset, timeMovetime: T.timeMovetime });
+                applyTimeControl();
+            });
+        });
+        function bumpTimeMs(delta) {
+            T.timeMovetime = Math.max(TIME_MS_MIN, Math.min(TIME_MS_MAX, T.timeMovetime + delta));
+            widget.querySelector('#time-ms-value').textContent = T.timeMovetime;
+            chrome.storage.local.set({ timeMovetime: T.timeMovetime });
+            // re-analyze with the new budget (no chip/notification noise)
+            D.clearArrows();
+            T.currentFen = '';
+        }
+        const msMinus = widget.querySelector('#time-ms-minus');
+        const msPlus = widget.querySelector('#time-ms-plus');
+        if (msMinus) msMinus.addEventListener('click', () => bumpTimeMs(-TIME_MS_STEP));
+        if (msPlus) msPlus.addEventListener('click', () => bumpTimeMs(TIME_MS_STEP));
+
+        // tab switching (text tabs at top).
+        // we toggle both classList AND style.display because
+        // chess.com's CSS can override one layer but not both.
+        widget.querySelectorAll('.widget-tab').forEach((tab) => {
+            tab.addEventListener('click', function () {
+                activateTab(widget, this.dataset.tab, false);
+            });
+        });
+
+        // roving keyboard navigation for the tablist (WAI-ARIA pattern)
+        widget.querySelector('.widget-tabs').addEventListener('keydown', (e) => {
+            const tabs = Array.from(widget.querySelectorAll('.widget-tab'));
+            const current = tabs.indexOf(document.activeElement);
+            if (current === -1) return;
+            let next = -1;
+            if (e.key === 'ArrowRight') next = (current + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = tabs.length - 1;
+            if (next === -1) return;
+            e.preventDefault();
+            activateTab(widget, tabs[next].dataset.tab, true);
+        });
+
+        // arrow mode cards
+        widget.querySelectorAll('.arrow-mode-card').forEach((card) => {
+            card.addEventListener('click', function () {
+                T.arrowMode = this.dataset.mode;
+                widget.querySelectorAll('.arrow-mode-card').forEach((c) => {
+                    c.classList.remove('active');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-pressed', 'true');
+                chrome.storage.local.set({ arrowMode: T.arrowMode });
+                showStatusNotification(`ARROW MODE: ${T.arrowMode.toUpperCase()}`);
+                if (T.arrows.length) D.draw(true);
+                updateInfoDisplay();
+            });
+        });
+
+        // arrow color cards
+        widget.querySelectorAll('.arrow-color-card').forEach((card) => {
+            card.addEventListener('click', function () {
+                T.arrowColor = this.dataset.color;
+                widget.querySelectorAll('.arrow-color-card').forEach((c) => {
+                    c.classList.remove('selected');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('selected');
+                this.setAttribute('aria-pressed', 'true');
+                chrome.storage.local.set({ arrowColor: T.arrowColor });
+                const names = { '#00f2ff': 'CYAN', '#00ff88': 'GREEN', '#ff00ff': 'MAGENTA', '#ffff00': 'YELLOW', '#ff8800': 'ORANGE' };
+                showStatusNotification(`ARROW COLOR: ${names[T.arrowColor] || 'CUSTOM'}`);
+                if (T.arrows.length) D.draw(true);
+                updateInfoDisplay();
+            });
+        });
+
+        // play style cards (style tab).
+        widget.querySelectorAll('.style-card').forEach((card) => {
+            card.addEventListener('click', function () {
+                const style = this.dataset.style;
+                widget.querySelectorAll('.style-card').forEach((c) => {
+                    c.classList.remove('active');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-pressed', 'true');
+                T.playStyle = style;
+                chrome.storage.local.set({ playStyle: style });
+                Eng.setPlayStyle(style);
+                const labels = { balanced: 'BALANCED', aggressive: 'AGGRESSIVE', defensive: 'DEFENSIVE' };
+                showStatusNotification(`PLAY STYLE: ${labels[style] || style.toUpperCase()}`);
+                updateInfoDisplay();
+            });
+        });
+
+        // eval bar toggle cards (eval tab).
+        widget.querySelectorAll('.eval-toggle-card').forEach((card) => {
+            card.addEventListener('click', function () {
+                const on = this.dataset.eval === 'on';
+                widget.querySelectorAll('.eval-toggle-card').forEach((c) => {
+                    c.classList.remove('active');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-pressed', 'true');
+                chrome.storage.local.set({ evalBar: on });
+                if (window.SusanooEval) window.SusanooEval.setEnabled(on);
+                T.evalBar = on;
+                showStatusNotification(`EVAL BAR: ${on ? 'ON' : 'OFF'}`);
+            });
+        });
+
+        // theme cards (eval tab).
+        widget.querySelectorAll('.theme-card').forEach((card) => {
+            card.addEventListener('click', function () {
+                const theme = this.dataset.theme;
+                widget.querySelectorAll('.theme-card').forEach((c) => {
+                    c.classList.remove('active');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                this.classList.add('active');
+                this.setAttribute('aria-pressed', 'true');
+                chrome.storage.local.set({ theme });
+                applyTheme(theme);
+                showStatusNotification(`THEME: ${theme.toUpperCase()}`);
+            });
+        });
+    }
+
+    // restore saved preferences from chrome.storage.
+    function loadWidgetSettings() {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime'], (result) => {
+            const widget = document.getElementById('susanoo-widget');
+            if (!widget) return;
+
+            // restore elo level
+            if (result.elo) {
+                const idx = Eng.ELO_LEVELS.indexOf(parseInt(result.elo));
+                if (idx !== -1) {
+                    currentEloIndex = idx;
+                    const v = widget.querySelector('#elo-value');
+                    const l = widget.querySelector('#elo-label');
+                    if (v) v.textContent = Eng.ELO_LEVELS[idx];
+                    if (l) l.textContent = Eng.ELO_LABELS[idx];
+                }
+            }
+
+            // restore arrow mode (arrow or highlight)
+            if (result.arrowMode) {
+                T.arrowMode = result.arrowMode;
+                widget.querySelectorAll('.arrow-mode-card').forEach((c) => {
+                    const on = c.dataset.mode === result.arrowMode;
+                    c.classList.toggle('active', on);
+                    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+            }
+
+            // restore arrow color
+            if (result.arrowColor) {
+                T.arrowColor = result.arrowColor;
+                widget.querySelectorAll('.arrow-color-card').forEach((c) => {
+                    const on = c.dataset.color === result.arrowColor;
+                    c.classList.toggle('selected', on);
+                    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+            }
+
+            // restore engine mode (account / combat / threat)
+            if (result.engineMode) {
+                T.currentMode = result.engineMode;
+                T.combatMode = (result.engineMode === 'combat');
+                widget.querySelectorAll('.mode-btn').forEach((b) => {
+                    const on = b.dataset.mode === result.engineMode;
+                    b.classList.toggle('active', on);
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                if (T.combatMode && T.engineReady) Eng.applyCombatConfig();
+            }
+
+            // restore play style (default: balanced)
+            const style = result.playStyle || 'balanced';
+            if (Eng.PLAY_STYLES[style]) T.playStyle = style;
+            widget.querySelectorAll('.style-card').forEach((c) => {
+                const on = c.dataset.style === T.playStyle;
+                c.classList.toggle('active', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+
+            // restore time control preset + custom ms
+            T.timePreset = result.timePreset || 'off';
+            if (typeof result.timeMovetime === 'number' && result.timeMovetime > 0) T.timeMovetime = result.timeMovetime;
+            widget.querySelectorAll('.time-chip').forEach((c) => {
+                const on = c.dataset.time === T.timePreset;
+                c.classList.toggle('active', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            {
+                const preset = Eng.TIME_PRESETS[T.timePreset] || Eng.TIME_PRESETS.off;
+                const active = !!(preset && preset.movetime);
+                const msRow = widget.querySelector('#time-ms-row');
+                if (msRow) msRow.style.display = active ? 'flex' : 'none';
+                const msVal = widget.querySelector('#time-ms-value');
+                if (msVal) msVal.textContent = T.timeMovetime;
+            }
+
+            // restore eval bar (default: on)
+            const evalOn = result.evalBar !== false;
+            T.evalBar = evalOn;
+            if (window.SusanooEval) window.SusanooEval.setEnabled(evalOn);
+            widget.querySelectorAll('.eval-toggle-card').forEach((c) => {
+                const on = c.dataset.eval === (evalOn ? 'on' : 'off');
+                c.classList.toggle('active', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+
+            // restore theme (default: dark)
+            const theme = result.theme || 'dark';
+            applyTheme(theme);
+            widget.querySelectorAll('.theme-card').forEach((c) => {
+                const on = c.dataset.theme === theme;
+                c.classList.toggle('active', on);
+                c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+
+            updateInfoDisplay();
+        });
+    }
+
+    // update the status dot (green = connected, red = disconnected).
+    // called by engine.js when stockfish sends 'uciok' or errors out.
+    function updateStatus(connected) {
+        const widget = document.getElementById('susanoo-widget');
+        if (!widget) return;
+        const dot = widget.querySelector('#widget-status-dot');
+        if (dot) {
+            dot.classList.toggle('connected', connected);
+            dot.setAttribute('aria-label', connected ? 'Engine connected' : 'Engine disconnected');
+        }
+        const statusDot = widget.querySelector('#info-status .status-dot');
+        const statusText = widget.querySelector('#info-status .status-text');
+        if (statusDot) statusDot.classList.toggle('connected', connected);
+        if (statusText) statusText.textContent = connected ? 'Connected' : 'Disconnected';
+    }
+
+    // toast notification that appears briefly at the top of the page.
+    // auto-removes after 2 seconds. only one visible at a time.
+    function showStatusNotification(text) {
+        const existing = document.querySelector('.status-notification');
+        if (existing) existing.remove();
+        const el = document.createElement('div');
+        el.className = 'status-notification';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        el.innerHTML = `<div class="status-notification-text">${text}</div>`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2000);
+    }
+
+    // refresh the INFO tab with current values.
+    function updateInfoDisplay() {
+        const widget = document.getElementById('susanoo-widget');
+        if (!widget) return;
+        const infoElo = widget.querySelector('#info-elo');
+        if (infoElo) infoElo.textContent = Eng.ELO_LEVELS[currentEloIndex];
+        const infoMode = widget.querySelector('#info-arrow-mode');
+        if (infoMode) infoMode.textContent = T.arrowMode === 'arrow' ? 'Arrow' : 'Highlight';
+        const infoColor = widget.querySelector('#info-arrow-color');
+        if (infoColor) {
+            const names = { '#00f2ff': 'Cyan', '#00ff88': 'Green', '#ff00ff': 'Magenta', '#ffff00': 'Yellow', '#ff8800': 'Orange' };
+            infoColor.innerHTML = `<span class="color-indicator" style="background:${T.arrowColor};"></span><span>${names[T.arrowColor] || 'Custom'}</span>`;
+        }
+        const infoStyle = widget.querySelector('#info-play-style');
+        if (infoStyle) {
+            const styleCfg = (Eng.PLAY_STYLES && Eng.PLAY_STYLES[T.playStyle]) || { label: 'BALANCED' };
+            infoStyle.textContent = styleCfg.label.charAt(0) + styleCfg.label.slice(1).toLowerCase();
+        }
+        const infoTime = widget.querySelector('#info-time-control');
+        if (infoTime) {
+            const preset = (Eng.TIME_PRESETS && Eng.TIME_PRESETS[T.timePreset]) || { label: 'OFF', movetime: null };
+            infoTime.textContent = preset.movetime ? `${preset.label} · ${T.timeMovetime}MS` : 'OFF';
+        }
+    }
+
+    // live accuracy readout — called by accuracy.js after each scored move.
+    // `acc` = { w: { accuracy, moves }, b: { accuracy, moves } }.
+    function updateAccuracy(acc) {
+        const widget = document.getElementById('susanoo-widget');
+        if (!widget || !acc) return;
+        const you = T.myTurnColor || (window.SusanooBoard && window.SusanooBoard.getPlayerColor()) || null;
+
+        const fmtPct = (v) => (v == null ? '—' : v.toFixed(1) + '%');
+        const fmtCnt = (n) => (n ? `(${n})` : '');
+
+        const wEl = widget.querySelector('#acc-white');
+        const bEl = widget.querySelector('#acc-black');
+        if (wEl) wEl.textContent = fmtPct(acc.w.accuracy);
+        if (bEl) bEl.textContent = fmtPct(acc.b.accuracy);
+        const wCnt = widget.querySelector('#acc-white-cnt');
+        const bCnt = widget.querySelector('#acc-black-cnt');
+        if (wCnt) wCnt.textContent = fmtCnt(acc.w.moves);
+        if (bCnt) bCnt.textContent = fmtCnt(acc.b.moves);
+
+        const wName = widget.querySelector('#acc-name-white');
+        const bName = widget.querySelector('#acc-name-black');
+        if (wName) wName.textContent = (you === 'w') ? 'YOU' : 'WHITE';
+        if (bName) bName.textContent = (you === 'b') ? 'YOU' : 'BLACK';
+
+        const wCol = widget.querySelector('#acc-col-white');
+        const bCol = widget.querySelector('#acc-col-black');
+        if (wCol) wCol.classList.toggle('mine', you === 'w');
+        if (bCol) bCol.classList.toggle('mine', you === 'b');
+
+        const fmtInfo = (s) => (s.accuracy == null ? '—' : `${s.accuracy.toFixed(1)}% · ${s.moves} moves`);
+        const iw = widget.querySelector('#info-acc-white');
+        const ib = widget.querySelector('#info-acc-black');
+        if (iw) iw.textContent = fmtInfo(acc.w);
+        if (ib) ib.textContent = fmtInfo(acc.b);
+    }
+
+    // public API — other modules call these to update the widget
+    window.SusanooWidget = {
+        createFloatingWidget, updateStatus, showStatusNotification,
+        updateInfoDisplay, updateAccuracy
+    };
+})();

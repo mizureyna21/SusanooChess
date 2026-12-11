@@ -1,0 +1,229 @@
+# Susanoo Chess - Chess Engine
+
+Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis catur menggunakan Stockfish WASM di chess.com.
+
+## Fitur Utama
+
+### Engine
+- **Local Stockfish Engine** — Berjalan via WebAssembly dalam Blob Worker, sepenuhnya offline
+- **14 Level ELO** — Bronze (1000) hingga Stockfish (3000) dengan pengaturan skill/depth terkalibrasi
+- **Combat Mode** — Depth dan skill lebih tinggi untuk setiap level ELO
+- **Time Control Presets** — Bullet 1+0 / 2+1, Blitz 3+2 / 5+0, Rapid 10+0, atau OFF. Batasi thinking time engine per langkah (ms) agar saran tidak ketinggalan di game cepat. Nilai ms bisa diatur manual (stepper − / +, 100 ms per langkah, rentang 100–30000)
+- **Play Styles** — Balanced (selalu langkah terbaik), Aggressive (prefer captures), Defensive (prefer quiet moves). Diatur via Contempt + MultiPV move selection
+- **Hash Table Caching** — 16MB/32MB transposition table untuk analisis berulang lebih cepat
+- **Smart Time Management** — Level ELO tinggi menggunakan movetime caps
+- **Castling Tracking** — Deteksi pergerakan king/rook untuk FEN castling rights yang akurat
+
+### Visualisasi
+- **Arrow & Highlight Modes** — Saran langkah visual via DOM injection (bekerja di desktop dan mobile)
+- **Eval Bar** — Bar evaluasi vertikal real-time di samping board, menunjukkan keunggulan putih/hitam (sigmoid lichess)
+- **5 Warna Panah** — Cyan, Green, Magenta, Yellow, Orange
+- **5 Tema Widget** — Dark, Light, Purple, Green, Orange
+
+### Analisis
+- **Live Accuracy** — Akurasi langkah real-time untuk kedua sisi (rumus lichess: win% loss → accuracy). Ditampilkan di strip selalu-terlihat dan tab Info
+
+### Widget
+- **Draggable Widget** — Dashboard mengambang dengan antarmuka bertab
+- **Tab**: Engine, Info, Style, Arrow, Eval
+- **Settings Persistence** — Semua preferensi disimpan via `chrome.storage`
+
+## Instalasi
+
+### Chrome / Edge / Brave / Lemur (Android)
+
+1. Clone repo ini (atau download ZIP lalu ekstrak)
+2. Buka `chrome://extensions` (atau `edge://extensions`)
+3. Aktifkan **Developer mode** (toggle kanan atas)
+4. Klik **Load unpacked**
+5. Pilih folder repo (yang berisi `manifest.json`)
+6. Navigasi ke [chess.com](https://chess.com) dan mulai game
+
+## Struktur Proyek
+
+```
+├── manifest.json              # Konfigurasi ekstensi (MV3)
+├── background/
+│   └── service-worker.js      # Background script (relay pengaturan)
+├── content/
+│   ├── state.js               # Shared runtime state (window.SusanooState)
+│   ├── board.js               # Deteksi board, FEN parser, castling tracking
+│   ├── drawing.js             # Render panah/highlight via DOM injection
+│   ├── evalbar.js             # Bar evaluasi vertikal di samping board
+│   ├── accuracy.js            # Live accuracy per sisi (win% loss lichess)
+│   ├── engine.js              # Wrapper Stockfish WASM engine
+│   ├── widget.js              # UI widget mengambang & event handlers
+│   ├── content.js             # Main loop, message handler, boot sequence
+│   └── widget.css             # Style widget dengan CSS custom properties
+├── engine/
+│   ├── stockfish.js           # Stockfish JS (dikompilasi dari C++)
+│   └── stockfish.wasm         # Binary WebAssembly Stockfish
+├── popup/
+│   ├── popup.html             # Halaman popup ekstensi
+│   ├── popup.js               # Logika popup
+│   └── popup.css              # Style popup
+├── icons/
+│   ├── icon.svg
+│   ├── icon16.png
+│   ├── icon48.png
+│   └── icon128.png
+├── LICENSE
+└── README.md
+```
+
+### Urutan Load Modul
+
+File dimuat dalam urutan ini (didefinisikan di `manifest.json`):
+
+```
+state.js → board.js → drawing.js → evalbar.js → accuracy.js → engine.js → widget.js → content.js
+```
+
+Semua modul berbagi state melalui `window.SusanooState`. Setiap modul mengekspos API-nya di `window.Susanoo*` (contoh: `window.SusanooEngine`, `window.SusanooBoard`).
+
+## Arsitektur
+
+### Cara Kerja
+
+1. **Board Detection** (`board.js`) — Scrape DOM chess.com untuk menemukan elemen board, baca posisi buah via CSS classes (`.piece.wk.square-51`), dan bangun string FEN. Side-to-move ditebak dari highlight squares langkah terakhir. Castling rights dilacak dengan memonitor pergerakan king/rook sepanjang game.
+
+2. **Monitor Loop** (`content.js`) — Poll board setiap 100ms, deteksi perubahan posisi dan game baru. Hanya trigger analisis saat giliran pemain. Bersihkan panah saat giliran lawan. Reset castling tracking saat game baru.
+
+3. **Engine Analysis** (`engine.js`) — Kirim FEN ke Stockfish via Blob Worker. Level 1000-2800 menggunakan `UCI_LimitStrength = true` untuk membatasi kekuatan engine. Level 3000 menonaktifkan ini untuk kekuatan Stockfish penuh tanpa batas.
+
+4. **Rendering** (`drawing.js`) — Inject highlight divs dan SVG arrows langsung ke dalam elemen DOM board chess.com. Menggunakan sistem CSS transform berbasis persentase yang sama dengan buah chess.com, jadi positioning pixel-perfect di desktop dan mobile.
+
+5. **Widget** (`widget.js`) — Dashboard mengambang dengan tab (Engine, Info, Style, Arrow, Eval), header draggable, theme switching, dan settings persistence.
+
+### DOM Injection Rendering
+
+Pendekatan saat ini menginjeksikan elemen langsung ke dalam board:
+- **Highlight mode**: Elemen `div` berwarna diposisikan dengan `transform: translate(X%, Y%)` — sistem koordinat yang sama yang digunakan chess.com untuk buah
+- **Arrow mode**: Elemen SVG dengan viewBox 800×800 (8 kotak × 100 unit masing-masing), dengan efek glow dan arrowhead markers
+- **Tidak perlu pixel math** — elemen mewarisi layout board secara otomatis
+- **Bekerja identik di desktop dan mobile**
+
+### Blob Worker Pattern
+
+Chrome MV3 content scripts tidak bisa membuat Workers dari URL `chrome-extension://`. Solusinya:
+1. Fetch `stockfish.js` dan `stockfish.wasm` sebagai raw data
+2. Bungkus JS dalam Blob dengan WASM fetch interception
+3. Buat Worker dari `URL.createObjectURL(blob)`
+
+Ini satu-satunya pattern yang bekerja reliably di MV3 content scripts.
+
+### Analysis Flow
+
+```
+Position change detected (monitor loop)
+  → Snapshot pre-move eval + notify accuracy module
+  → Is it my turn?
+    → Yes: analyze(fen) → stockfish worker → bestmove → showMove() → draw arrow
+    → No: analyzeEval(fen) — lightweight eval-only (live accuracy)
+  → My turn + pendingArrows exist: restore arrows from pending
+  → My turn + no arrows + not analyzing: trigger analyze()
+```
+
+### Live Accuracy
+
+Akurasi dihitung dari dua evaluasi engine per langkah:
+1. **bestEval** — evaluasi terbaik posisi *sebelum* langkah (dicatat saat posisi dianalisis).
+2. **nextEval** — evaluasi posisi *sesudah* langkah dari perspektif lawan. Nilai langkah yang dimainkan dari sisi pemain = `-nextEval`.
+
+`CPL = bestEval - (-nextEval)` → dikonversi ke win% loss (sigmoid) → skor akurasi (`103.1668 * exp(-0.04354 * loss) - 3.1669`). Akurasi berjalan dirata-ratakan per sisi dan di-reset tiap game baru. Engine menjalankan analisis eval-only singkat (depth 10, movetime 1.5s) di giliran lawan untuk mendapatkan `nextEval`.
+
+## Konfigurasi ELO
+
+### Level ELO (Normal Mode)
+
+| Level | Label | Skill | Depth | UCI ELO | Error Rate | Movetime |
+|-------|-------|-------|-------|---------|------------|----------|
+| 1000 | BRONZE | 1 | 5 | 800 | 30% | — |
+| 1200 | BRONZE+ | 3 | 7 | 1100 | 22% | — |
+| 1300 | SILVER | 5 | 8 | 1250 | 18% | — |
+| 1400 | SILVER+ | 7 | 9 | 1350 | 14% | — |
+| 1500 | SILVER++ | 9 | 10 | 1450 | 10% | — |
+| 1600 | GOLD | 11 | 11 | 1550 | 8% | — |
+| 1700 | GOLD+ | 13 | 12 | 1650 | 6% | — |
+| 1800 | GOLD++ | 15 | 13 | 1750 | 4% | — |
+| 1900 | EXPERT | 17 | 14 | 1850 | 3% | — |
+| 2000 | MASTER | 18 | 16 | 2000 | 2% | — |
+| 2200 | IM | 19 | 18 | 2200 | 1% | — |
+| 2500 | GM | 20 | 20 | 2500 | 0.5% | 5s |
+| 2800 | SUPER GM | 20 | 20 | 2800 | 0% | 6s |
+| 3000 | STOCKFISH | 20 | 22 | — | 0% | 3s |
+
+### UCI_LimitStrength
+
+- **Level 1000-2800**: `UCI_LimitStrength = true`, `UCI_Elo = <target>`. Stockfish melemahkan dirinya secara artifisial untuk bermain di rating target.
+- **Level 3000**: `UCI_LimitStrength = false`. Tidak ada batas artifisial — Stockfish bermain dengan kekuatan penuh. Hash table dinaikkan ke 32MB.
+
+*Catatan*: `Contempt` kini dikendalikan oleh play style (Balanced=0, Aggressive=+60, Defensive=-60), bukan hardcoded di level 3000.
+
+### Combat Mode
+
+Sama dengan ELO keys tapi dinaikkan — depth lebih tinggi, skill lebih tinggi, error rate lebih rendah. Combat mode 3000 menggunakan depth 25 dengan movetime cap 5s dan kekuatan Stockfish penuh tanpa batas.
+
+### Time Control
+
+Preset di tab ENGINE membatasi berapa lama engine berpikir per langkah (`go depth X movetime Y`), sehingga saran selalu muncul sebelum waktu Anda habis:
+
+| Preset | Movetime | Depth | Untuk |
+|--------|----------|-------|-------|
+| OFF    | sesuai ELO config | sesuai ELO config | game santai / unlimited |
+| 1+0    | 600 ms   | 8     | Bullet 1 menit |
+| 2+1    | 1000 ms  | 10    | Bullet 2+1 |
+| 3+2    | 1500 ms  | 12    | Blitz 3+2 |
+| 5+0    | 2500 ms  | 14    | Blitz 5 menit |
+| 10+0   | 4000 ms  | 18    | Rapid 10 menit |
+
+Stepper `− / +` mengatur movetime custom (100–30000 ms, kelipatan 100) — nilai custom Anda menimpa movetime default preset. Preset hanya mengubah *waktu*, bukan kekuatan: skill/elo tetap dari level ELO yang dipilih. Pencarian eval-only untuk live accuracy juga ikut menyusut (min 300 ms) agar tidak berebut CPU di bullet.
+
+## Penggunaan
+
+1. Buka chess.com dan mulai game
+2. Widget akan muncul di kanan atas
+3. Gunakan tab ENGINE untuk:
+   - Pilih mode: ACCOUNT (normal), COMBAT (lebih kuat), THREAT
+   - Atur ELO dengan slider «‹›»
+   - Pilih preset TIME CONTROL (OFF / 1+0 / 2+1 / 3+2 / 5+0 / 10+0)
+   - Atur thinking time per langkah dengan stepper MS (− / +, 100–30000 ms)
+   - Toggle AUTO untuk analisis otomatis
+4. Gunakan tab ARROW untuk:
+   - Pilih mode: HIGHLIGHT atau ARROW
+   - Pilih warna panah
+5. Gunakan tab STYLE untuk:
+   - Pilih gaya main: BALANCED, AGGRESSIVE, atau DEFENSIVE
+6. Gunakan tab EVAL untuk:
+   - Toggle bar evaluasi (ON/OFF)
+   - Ganti tema widget
+
+## Catatan Teknis
+
+- **Perubahan DOM chess.com** — Mereka update markup secara berkala. Selector board di `board.js` mungkin perlu diupdate.
+- **CSS conflicts** — CSS chess.com agresif. Gunakan `!important` di `widget.css` sesuai kebutuhan.
+- **Blob Worker** — Jangan ubah pattern pembuatan Worker di `engine.js`. Ini satu-satunya cara yang bekerja di MV3.
+- **Load order** — `state.js` harus pertama, `content.js` harus terakhir.
+- **Turn detection** — `monitor()` di `content.js` adalah single source of truth untuk logika show/hide arrow.
+- **Hash table** — `ucinewgame` mereset hash table. Hanya kirim saat game baru, bukan setiap analisis.
+- **Castling flags** — Reset di `content.js` saat deteksi game baru.
+- **DOM injection** — Elemen arrow/highlight diinjeksikan ke dalam elemen board. Jangan kembali ke canvas.
+
+## Tech Stack
+
+- **Runtime**: Chrome Extension Manifest V3
+- **Engine**: Stockfish (dikompilasi ke WASM)
+- **UI**: Vanilla JS + CSS Custom Properties
+- **Rendering**: DOM injection (SVG arrows + div highlights)
+- **Storage**: `chrome.storage.local`
+- **Build Tools**: Tidak ada — zero dependencies, no bundler
+
+## Lisensi
+
+**GPLv3** — bebas digunakan, dimodifikasi, dan didistribusikan di bawah ketentuan GNU General Public License v3. Lihat [LICENSE](LICENSE).
+
+Ekstensi ini membundel **Stockfish** (https://stockfishchess.org) yang juga berlisensi GPLv3 — build WASM dari [nmrugg/stockfish.js](https://github.com/nmrugg/stockfish.js). Karena itu seluruh proyek dilisensikan sebagai satu karya di bawah GPLv3.
+
+---
+
+**Version**: Susanoo Chess v2.0.0

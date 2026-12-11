@@ -1,0 +1,16 @@
+# Build artifacts
+*.zip
+
+# Legacy / development-only files (not part of the extension)
+src/
+test/
+vendor/
+MIGRATION.md
+SUMMARY.txt
+
+# OS / editor noise
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+node_modules/

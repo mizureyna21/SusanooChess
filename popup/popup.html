@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Susanoo Chess</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <main class="popup">
+        <header class="popup-header">
+            <span class="popup-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M4 8l4 3 4-6 4 6 4-3-2 10H6L4 8Z"/>
+                </svg>
+            </span>
+            <div class="popup-heading">
+                <h1 class="popup-title">SUSANOO</h1>
+                <p class="popup-subtitle">CHESS ANALYZER</p>
+            </div>
+        </header>
+
+        <div class="popup-status" role="status">
+            <span class="popup-dot" id="statusDot" aria-hidden="true"></span>
+            <span class="popup-status-text" id="statusText">Stockfish engine ready</span>
+        </div>
+
+        <dl class="popup-info">
+            <div class="popup-row">
+                <dt class="popup-label">ENGINE</dt>
+                <dd class="popup-value">Stockfish · local</dd>
+            </div>
+            <div class="popup-row">
+                <dt class="popup-label">ELO RANGE</dt>
+                <dd class="popup-value">1000 – 3000</dd>
+            </div>
+            <div class="popup-row">
+                <dt class="popup-label">CURRENT ELO</dt>
+                <dd class="popup-value popup-value-accent" id="currentElo">1000 (BRONZE)</dd>
+            </div>
+        </dl>
+
+        <p class="popup-tip">Open chess.com to use the overlay widget.</p>
+    </main>
+
+    <script src="popup.js"></script>
+</body>
+</html>
