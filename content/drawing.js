@@ -29,6 +29,11 @@
     // container for our injected elements, lives inside the board
     let overlayContainer = null;
 
+    // unique suffix for SVG marker ids. Date.now() alone collides when
+    // several arrows are created in the same millisecond, and duplicate
+    // ids make every arrowhead resolve to the first (wrong) color.
+    let markerSeq = 0;
+
     // convert algebraic square (e.g. 'e4') to chess.com's
     // percentage-based coordinates for CSS transform.
     // returns {xPct, yPct} where each is a multiple of 100%.
@@ -92,7 +97,7 @@
 
         const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
         const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
-        const markerId = 'susanoo-head-' + Date.now();
+        const markerId = 'susanoo-head-' + (++markerSeq);
         marker.setAttribute('id', markerId);
         marker.setAttribute('markerWidth', '4');
         marker.setAttribute('markerHeight', '4');
