@@ -90,6 +90,36 @@
         if (widget) widget.setAttribute('data-theme', theme || 'dark');
     }
 
+    // keep the widget above every page overlay. Chromium's top layer beats
+    // any z-index, but elements shown later in the top layer can cover us,
+    // so re-open the popover whenever the header is occluded.
+    function raiseWidgetToTopLayer(widget) {
+        if (!widget || !widget.isConnected) return;
+        if (widget.classList.contains('hidden')) return;
+        if (typeof widget.showPopover !== 'function') return;
+
+        if (widget.matches(':popover-open')) {
+            const rect = widget.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const points = [
+                [rect.left + 18, rect.top + 12],
+                [rect.left + rect.width / 2, rect.top + 12]
+            ];
+            const covered = points.some(([x, y]) => {
+                const el = document.elementFromPoint(x, y);
+                return el && !widget.contains(el);
+            });
+            if (!covered) return;
+            try { widget.hidePopover(); } catch (_) { /* already closed */ }
+        }
+
+        try {
+            widget.showPopover();
+        } catch (_) {
+            // popover unsupported: the max z-index fallback still applies
+        }
+    }
+
     // build and inject the entire widget into the page.
     // kept as one template string to avoid build tooling.
     function createFloatingWidget() {
@@ -311,9 +341,10 @@
         // promote to the browser top layer so chess.com overlays (move list
         // highlights, promo banners) can never paint over the widget.
         // manual popover = no light dismiss, no Esc close.
-        try {
-            if (typeof widget.showPopover === 'function') widget.showPopover();
-        } catch (_) { /* unsupported: max z-index fallback still applies */ }
+        raiseWidgetToTopLayer(widget);
+        // safety net: some pages open their own top-layer element after us.
+        // re-raise whenever the widget gets covered.
+        setInterval(() => raiseWidgetToTopLayer(widget), 1000);
         makeWidgetDraggable();
         setupWidgetEvents();
         loadWidgetSettings();
