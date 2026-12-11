@@ -33,6 +33,7 @@ window.SusanooState = {
     // drawn as 3 colored arrows with percentage badges on the board.
     candidateLines: [],
     showAllLines: true,   // true = draw all candidates, false = best only
+    recommendedMove: null, // the move we actually suggest (play-style/weakness pick)
 
     // board DOM references (cached to avoid re-querying every 100ms)
     boardElement: null,

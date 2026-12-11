@@ -91,7 +91,7 @@ Semua modul berbagi state melalui `window.SusanooState`. Setiap modul mengekspos
 
 2. **Monitor Loop** (`content.js`) — Poll board setiap 100ms, deteksi perubahan posisi dan game baru. Hanya trigger analisis saat giliran pemain. Bersihkan panah saat giliran lawan. Reset castling tracking saat game baru.
 
-3. **Engine Analysis** (`engine.js`) — Kirim FEN ke Stockfish via Blob Worker. Level 1000-2800 menggunakan `UCI_LimitStrength = true` untuk membatasi kekuatan engine. Level 3000 menonaktifkan ini untuk kekuatan Stockfish penuh tanpa batas.
+3. **Engine Analysis** (`engine.js`) — Kirim FEN ke Stockfish via Blob Worker. Build Stockfish bawaan **tidak** punya opsi `UCI_LimitStrength`/`UCI_Elo`, jadi kekuatan diatur lewat knob yang memang ada: `Skill Level`, `Skill Level Maximum Error`, dan `depth` per level, plus **blunder injection** milik kita sendiri (`blunderRate`) yang memilih kandidat MultiPV yang lebih lemah secara probabilistik. Level 3000 = Stockfish penuh tanpa pelemahan.
 
 4. **Rendering** (`drawing.js`) — Inject highlight divs dan SVG arrows langsung ke dalam elemen DOM board chess.com. Menggunakan sistem CSS transform berbasis persentase yang sama dengan buah chess.com, jadi positioning pixel-perfect di desktop dan mobile.
 
@@ -138,33 +138,39 @@ Akurasi dihitung dari dua evaluasi engine per langkah:
 
 ### Level ELO (Normal Mode)
 
-| Level | Label | Skill | Depth | UCI ELO | Error Rate | Movetime |
-|-------|-------|-------|-------|---------|------------|----------|
-| 1000 | BRONZE | 1 | 5 | 800 | 30% | — |
-| 1200 | BRONZE+ | 3 | 7 | 1100 | 22% | — |
-| 1300 | SILVER | 5 | 8 | 1250 | 18% | — |
-| 1400 | SILVER+ | 7 | 9 | 1350 | 14% | — |
-| 1500 | SILVER++ | 9 | 10 | 1450 | 10% | — |
-| 1600 | GOLD | 11 | 11 | 1550 | 8% | — |
-| 1700 | GOLD+ | 13 | 12 | 1650 | 6% | — |
-| 1800 | GOLD++ | 15 | 13 | 1750 | 4% | — |
-| 1900 | EXPERT | 17 | 14 | 1850 | 3% | — |
-| 2000 | MASTER | 18 | 16 | 2000 | 2% | — |
-| 2200 | IM | 19 | 18 | 2200 | 1% | — |
-| 2500 | GM | 20 | 20 | 2500 | 0.5% | 5s |
-| 2800 | SUPER GM | 20 | 20 | 2800 | 0% | 6s |
-| 3000 | STOCKFISH | 20 | 22 | — | 0% | 3s |
+| Level | Label | Skill | Depth | Max Error | Blunder Rate | Movetime |
+|-------|-------|-------|-------|-----------|--------------|----------|
+| 1000 | BRONZE | 0 | 2 | 1000 | 60% | — |
+| 1200 | BRONZE+ | 1 | 2 | 800 | 50% | — |
+| 1300 | SILVER | 2 | 3 | 700 | 42% | — |
+| 1400 | SILVER+ | 3 | 3 | 600 | 34% | — |
+| 1500 | SILVER++ | 4 | 4 | 500 | 28% | — |
+| 1600 | GOLD | 6 | 5 | 400 | 22% | — |
+| 1700 | GOLD+ | 8 | 7 | 320 | 16% | — |
+| 1800 | GOLD++ | 10 | 9 | 250 | 11% | — |
+| 1900 | EXPERT | 12 | 11 | 190 | 8% | — |
+| 2000 | MASTER | 14 | 13 | 140 | 5% | — |
+| 2200 | IM | 17 | 16 | 90 | 3% | — |
+| 2500 | GM | 20 | 20 | 50 | 1.5% | 5s |
+| 2800 | SUPER GM | 20 | 20 | 25 | 0.5% | 6s |
+| 3000 | STOCKFISH | 20 | 22 | 0 | 0% | 3s |
 
-### UCI_LimitStrength
+### Cara Kerja Pelemahan (mengapa ELO rendah benar-benar lemah)
 
-- **Level 1000-2800**: `UCI_LimitStrength = true`, `UCI_Elo = <target>`. Stockfish melemahkan dirinya secara artifisial untuk bermain di rating target.
-- **Level 3000**: `UCI_LimitStrength = false`. Tidak ada batas artifisial — Stockfish bermain dengan kekuatan penuh. Hash table dinaikkan ke 32MB.
+Build Stockfish bawaan **tidak mengekspos** `UCI_LimitStrength`/`UCI_Elo` (sudah diverifikasi terhadap dump `option name`-nya sendiri — opsi itu ditolak `No such option`). Jadi setting ELO lama sebenarnya tidak pernah aktif dan engine selalu main hampir sekuat penuh. Sekarang kekuatan diatur dengan empat tuas yang benar-benar bekerja:
+
+- **Skill Level** (0–20) — memengaruhi seberapa sering Stockfish memilih langkah terbaiknya sendiri.
+- **Skill Level Maximum Error** (cp) — seberapa besar kesalahan yang boleh ia pilih ketimbang langkah hasil pencarian.
+- **Depth** — makin rendah = evaluasi makin kasar (level terendah hanya depth 2).
+- **blunderRate** — knob milik Susanoo: peluang per langkah bahwa saran yang ditampilkan diambil dari kandidat MultiPV yang lebih lemah (bukan langkah terbaik). Inilah tuas utama yang menurunkan akurasi review: panah yang Anda ikuti memang suboptimal. Level rendah sering, level tinggi nyaris tidak pernah.
+
+- **Level 3000**: tanpa pelemahan sama sekali — Stockfish penuh, Hash 32MB.
 
 *Catatan*: `Contempt` kini dikendalikan oleh play style (Balanced=0, Aggressive=+60, Defensive=-60), bukan hardcoded di level 3000.
 
 ### Combat Mode
 
-Sama dengan ELO keys tapi dinaikkan — depth lebih tinggi, skill lebih tinggi, error rate lebih rendah. Combat mode 3000 menggunakan depth 25 dengan movetime cap 5s dan kekuatan Stockfish penuh tanpa batas.
+Config yang sama tapi lebih kuat — depth lebih dalam, Skill lebih tinggi, toleransi error lebih kecil, dan blunder lebih jarang. Kira-kira setara +300 ELO dari level normal yang sama. Combat 3000 = Stockfish penuh tanpa pelemahan.
 
 ### Time Control
 

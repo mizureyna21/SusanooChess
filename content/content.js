@@ -89,6 +89,7 @@
                 T.pendingArrows = [];
                 // clear stale candidate lines from the previous game
                 T.candidateLines = [];
+                T.recommendedMove = null;
                 if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 // reset castling tracking for the new game
                 T.castleWhiteKingMoved = T.castleBlackKingMoved = false;
@@ -123,6 +124,7 @@
                 T.currentFen = fen;
                 T.pendingArrows = [];
                 T.candidateLines = [];
+                T.recommendedMove = null;
                 if (window.SusanooWidget) window.SusanooWidget.updateCandidateLines([]);
                 D.clearArrows();
 

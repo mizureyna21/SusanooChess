@@ -11,15 +11,22 @@
 //
 // === HOW ELO WORKS ===
 //
-// each elo level maps to a stockfish config:
-//   - skillLevel: stockfish's internal skill (0-20)
-//   - depth: how many moves ahead to search
-//   - uciElo: UCI_Elo option (limits engine strength)
-//   - errorRate: chance to intentionally skip a move
-//     (makes the engine feel more human at lower levels)
-//   - movetime: (optional) max analysis time in ms for high elo
-//     levels. when set, stockfish uses `go depth X movetime Y`
-//     so it searches as deep as possible within the time cap.
+// this stockfish build does NOT expose UCI_LimitStrength / UCI_Elo
+// (verified against its own `option name` dump), so strength is shaped
+// with the levers it actually supports, plus one of our own:
+//
+//   - skillLevel: stockfish Skill Level (0-20). its own pick gets
+//     sloppier at low values.
+//   - maxError: "Skill Level Maximum Error" in cp. how big a mistake
+//     stockfish may pick instead of its search best.
+//   - depth: plies searched. low = crude evaluation.
+//   - blunderRate: OUR OWN knob. chance per move that the suggestion
+//     comes from a non-best MultiPV candidate. deterministic and always
+//     visible, so it carries most of the weakening at low levels.
+//   - movetime: (optional) search time cap for high levels.
+//
+// (MultiPV is fixed at >=3 globally — applyMultipv() — so there are
+// always alternate candidates for blunderRate to pick from.)
 //
 // want to add a new elo level? add it to ELO_LEVELS, ELO_LABELS,
 // ELO_CONFIG, and COMBAT_CONFIG. keep them in sync or the widget
@@ -66,18 +73,11 @@
     const ELO_LEVELS = [1000, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2200, 2500, 2800, 3000];
     const ELO_LABELS = ['BRONZE', 'BRONZE+', 'SILVER', 'SILVER+', 'SILVER++', 'GOLD', 'GOLD+', 'GOLD++', 'EXPERT', 'MASTER', 'IM', 'GM', 'SUPER GM', 'STOCKFISH'];
 
-    // normal mode config — tweak these if you want different
-    // playing strength at each level. errorRate is the probability
-    // that the engine "misses" a move (0.25 = 25% chance to skip).
-    // human-like: lower elo = shallower depth + more errors.
-    // higher elo = deeper search, near-zero error rate.
+    // normal mode config — tweak these if you want different playing
+    // strength at each level. lower elo = shallower depth, bigger
+    // error allowance and more deliberate blunders; higher elo = deeper
+    // search with no weakening at all (see the header notes).
     //
-    // === UCI_LimitStrength ===
-    // levels 1000-2800: UCI_LimitStrength = true, UCI_Elo = <uciElo>
-    //   stockfish artificially weakens itself to play at the target rating.
-    // level 3000 (unlimited: true): UCI_LimitStrength = false
-    //   stockfish plays at FULL, unrestricted strength. no elo cap.
-    //   this is raw stockfish — the strongest possible play in WASM.
     // time-control presets — cap thinking time per move so the engine
     // never lags behind in fast games. each preset is a {movetime, depth}
     // pair; 'off' falls back to the ELO config (default behavior).
@@ -107,41 +107,47 @@
     }
 
     const ELO_CONFIG = {
-        '1000': { skillLevel: 1,  depth: 5,  uciElo: 800,  errorRate: 0.30 },
-        '1200': { skillLevel: 3,  depth: 7,  uciElo: 1100, errorRate: 0.22 },
-        '1300': { skillLevel: 5,  depth: 8,  uciElo: 1250, errorRate: 0.18 },
-        '1400': { skillLevel: 7,  depth: 9,  uciElo: 1350, errorRate: 0.14 },
-        '1500': { skillLevel: 9,  depth: 10, uciElo: 1450, errorRate: 0.10 },
-        '1600': { skillLevel: 11, depth: 11, uciElo: 1550, errorRate: 0.08 },
-        '1700': { skillLevel: 13, depth: 12, uciElo: 1650, errorRate: 0.06 },
-        '1800': { skillLevel: 15, depth: 13, uciElo: 1750, errorRate: 0.04 },
-        '1900': { skillLevel: 17, depth: 14, uciElo: 1850, errorRate: 0.03 },
-        '2000': { skillLevel: 18, depth: 16, uciElo: 2000, errorRate: 0.02 },
-        '2200': { skillLevel: 19, depth: 18, uciElo: 2200, errorRate: 0.01 },
-        '2500': { skillLevel: 20, depth: 20, uciElo: 2500, errorRate: 0.005, movetime: 5000 },
-        '2800': { skillLevel: 20, depth: 20, uciElo: 2800, errorRate: 0.0,   movetime: 6000 },
-        '3000': { skillLevel: 20, depth: 22, uciElo: 3000, errorRate: 0.0, movetime: 3000, unlimited: true }
+        '1000': { skillLevel: 0,  depth: 2,  maxError: 1000, blunderRate: 0.60 },
+        '1200': { skillLevel: 1,  depth: 2,  maxError: 800,  blunderRate: 0.50 },
+        '1300': { skillLevel: 2,  depth: 3,  maxError: 700,  blunderRate: 0.42 },
+        '1400': { skillLevel: 3,  depth: 3,  maxError: 600,  blunderRate: 0.34 },
+        '1500': { skillLevel: 4,  depth: 4,  maxError: 500,  blunderRate: 0.28 },
+        '1600': { skillLevel: 6,  depth: 5,  maxError: 400,  blunderRate: 0.22 },
+        '1700': { skillLevel: 8,  depth: 7,  maxError: 320,  blunderRate: 0.16 },
+        '1800': { skillLevel: 10, depth: 9,  maxError: 250,  blunderRate: 0.11 },
+        '1900': { skillLevel: 12, depth: 11, maxError: 190,  blunderRate: 0.08 },
+        '2000': { skillLevel: 14, depth: 13, maxError: 140,  blunderRate: 0.05 },
+        '2200': { skillLevel: 17, depth: 16, maxError: 90,   blunderRate: 0.03 },
+        '2500': { skillLevel: 20, depth: 20, maxError: 50,   blunderRate: 0.015, movetime: 5000 },
+        '2800': { skillLevel: 20, depth: 20, maxError: 25,   blunderRate: 0.005, movetime: 6000 },
+        '3000': { skillLevel: 20, depth: 22, maxError: 0,    blunderRate: 0,     movetime: 3000, unlimited: true }
     };
 
-    // combat mode — same keys, but cranked up.
-    // depth is higher, skill is higher, error rate is lower.
-    // this is what kicks in when the user hits the COMBAT button.
+    // combat mode — same keys, but stronger: deeper search, higher
+    // skill, smaller error allowance and fewer deliberate blunders.
+    // combat @ level ≈ normal @ level + ~300 elo. kicks in on COMBAT.
     const COMBAT_CONFIG = {
-        '1000': { skillLevel: 3,  depth: 10, uciElo: 1100, errorRate: 0.15 },
-        '1200': { skillLevel: 6,  depth: 12, uciElo: 1350, errorRate: 0.12 },
-        '1300': { skillLevel: 9,  depth: 14, uciElo: 1450, errorRate: 0.10 },
-        '1400': { skillLevel: 12, depth: 16, uciElo: 1550, errorRate: 0.08 },
-        '1500': { skillLevel: 15, depth: 18, uciElo: 1650, errorRate: 0.06 },
-        '1600': { skillLevel: 17, depth: 20, uciElo: 1750, errorRate: 0.04 },
-        '1700': { skillLevel: 18, depth: 22, uciElo: 1850, errorRate: 0.03 },
-        '1800': { skillLevel: 19, depth: 24, uciElo: 1950, errorRate: 0.02 },
-        '1900': { skillLevel: 20, depth: 26, uciElo: 2100, errorRate: 0.01 },
-        '2000': { skillLevel: 20, depth: 28, uciElo: 2300, errorRate: 0.005 },
-        '2200': { skillLevel: 20, depth: 30, uciElo: 2500, errorRate: 0.0 },
-        '2500': { skillLevel: 20, depth: 32, uciElo: 2800, errorRate: 0.0,   movetime: 8000 },
-        '2800': { skillLevel: 20, depth: 24, uciElo: 3000, errorRate: 0.0,   movetime: 10000 },
-        '3000': { skillLevel: 20, depth: 25, uciElo: 3200, errorRate: 0.0, movetime: 5000, unlimited: true }
+        '1000': { skillLevel: 4,  depth: 4,  maxError: 500,  blunderRate: 0.30 },
+        '1200': { skillLevel: 6,  depth: 6,  maxError: 380,  blunderRate: 0.24 },
+        '1300': { skillLevel: 8,  depth: 8,  maxError: 300,  blunderRate: 0.19 },
+        '1400': { skillLevel: 10, depth: 10, maxError: 240,  blunderRate: 0.15 },
+        '1500': { skillLevel: 12, depth: 12, maxError: 190,  blunderRate: 0.12 },
+        '1600': { skillLevel: 14, depth: 14, maxError: 150,  blunderRate: 0.09 },
+        '1700': { skillLevel: 16, depth: 16, maxError: 120,  blunderRate: 0.07 },
+        '1800': { skillLevel: 18, depth: 18, maxError: 95,   blunderRate: 0.05 },
+        '1900': { skillLevel: 20, depth: 20, maxError: 75,   blunderRate: 0.04 },
+        '2000': { skillLevel: 20, depth: 22, maxError: 60,   blunderRate: 0.03 },
+        '2200': { skillLevel: 20, depth: 24, maxError: 45,   blunderRate: 0.02 },
+        '2500': { skillLevel: 20, depth: 26, maxError: 30,   blunderRate: 0.01,  movetime: 8000 },
+        '2800': { skillLevel: 20, depth: 24, maxError: 18,   blunderRate: 0.004, movetime: 10000 },
+        '3000': { skillLevel: 20, depth: 25, maxError: 0,    blunderRate: 0,     movetime: 5000, unlimited: true }
     };
+
+    // the config table in effect for the current mode + level.
+    function currentConfig() {
+        const table = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
+        return table[T.currentElo] || table['1000'];
+    }
 
     // play styles — change HOW the engine plays without changing
     // its strength. two levers:
@@ -253,40 +259,52 @@
         return moverIsWhite !== targetIsWhite;
     }
 
-    // pick which candidate move to actually show, based on play style.
-    // `bestmove` is stockfish's top move (= multipv 1 candidate).
-    // for balanced: always return bestmove as-is.
-    // for aggressive: prefer a capture within threshold cp of the best.
-    // for defensive: prefer a quiet (non-capture) move within threshold.
-    // scores are from mover's perspective (higher = better for mover).
-    function chooseStyledMove(bestmove) {
+    // decide which candidate move to actually put forward as the
+    // suggestion. operates on the built candidate lines (ranked by
+    // true search score, index 0 = engine's best) so the recommended
+    // arrow and the LINES tab always agree. two weakness layers:
+    //
+    //   1. play style — among lines within `threshold` cp of the best,
+    //      aggressive prefers a capture and defensive prefers a quiet
+    //      move. balanced keeps the engine's best line.
+    //   2. deliberate weakness — with probability cfg.blunderRate we
+    //      drop the best line and surface a lower-ranked candidate
+    //      instead. this genuinely lowers playing strength (and the
+    //      chess.com review score) because the arrow the player follows
+    //      is suboptimal. fires often at low elo, rarely at high elo.
+    //
+    // `bestmove` is the fallback when there is no multi-PV data.
+    function pickRecommendedMove(lines, bestmove, cfg) {
+        lines = Array.isArray(lines) ? lines : [];
+        if (!lines.length) return bestmove;
+
+        const bestCp = (l) => l.mate != null ? (l.mate > 0 ? 10000 : -10000)
+                        : (l.score != null ? l.score : 0);
+        const bestScore = bestCp(lines[0]);
+        let picked = lines[0].move;
+
+        // layer 1: play style — pick a capture/quiet line within threshold
         const styleCfg = PLAY_STYLES[T.playStyle] || PLAY_STYLES.balanced;
-        if (!styleCfg || styleCfg.multipv <= 1) return bestmove;
-
-        const best = pvResults[1];
-        if (!best) return bestmove;
-        const bestScore = best.score != null ? best.score
-                        : (best.mate != null ? 10000 : 0);
-
-        // gather candidates within threshold of the best move
-        const candidates = [];
-        for (const k in pvResults) {
-            const r = pvResults[k];
-            const s = r.score != null ? r.score
-                    : (r.mate != null ? 10000 : null);
-            if (s == null) continue;
-            if (bestScore - s <= styleCfg.threshold) candidates.push(r);
+        if (T.playStyle !== 'balanced') {
+            const near = lines.filter(l => bestScore - bestCp(l) <= styleCfg.threshold);
+            if (T.playStyle === 'aggressive') {
+                const cap = near.find(l => isCapture(l.move));
+                if (cap) picked = cap.move;
+            } else if (T.playStyle === 'defensive') {
+                const quiet = near.find(l => !isCapture(l.move));
+                if (quiet) picked = quiet.move;
+            }
         }
-        if (!candidates.length) return bestmove;
 
-        if (T.playStyle === 'aggressive') {
-            const cap = candidates.find(c => isCapture(c.move));
-            if (cap) return cap.move;
-        } else if (T.playStyle === 'defensive') {
-            const quiet = candidates.find(c => !isCapture(c.move));
-            if (quiet) return quiet.move;
+        // layer 2: deliberate weakness — override with a weaker line
+        const alts = lines.slice(1);
+        if (cfg && cfg.blunderRate && alts.length && Math.random() < cfg.blunderRate) {
+            // bias toward the worse (later) lines so the blunder stings
+            const idx = Math.floor(Math.pow(Math.random(), 0.7) * alts.length);
+            picked = alts[Math.min(idx, alts.length - 1)].move;
         }
-        return bestmove;
+
+        return picked;
     }
 
     // convert a UCI move ('g1f3', 'e7e8q') to a readable SAN-ish label.
@@ -347,6 +365,7 @@
         if (window.SusanooWidget && window.SusanooWidget.updateCandidateLines) {
             window.SusanooWidget.updateCandidateLines(T.candidateLines);
         }
+        return T.candidateLines;
     }
 
     // turn candidate lines into drawable arrows. the first line keeps
@@ -356,6 +375,17 @@
         if (!lines || !lines.length) return [];
         const use = bestOnly ? lines.slice(0, 1) : lines;
         return use.map(l => ({ move: l.move, prob: l.prob }));
+    }
+
+    // reorder candidate lines so the recommended move is first. keeps the
+    // recommended (possibly weakened) suggestion in the primary arrow /
+    // user-color slot while leaving the LINES list itself ranked by true
+    // score. returns a new array; does not mutate the input.
+    function orderLinesByRecommended(lines, rec) {
+        if (!Array.isArray(lines) || !lines.length || !rec) return lines || [];
+        const idx = lines.findIndex(l => l.move === rec);
+        if (idx <= 0) return lines;
+        return [lines[idx]].concat(lines.filter((_, i) => i !== idx));
     }
 
     // apply play-style UCI options to the running engine.
@@ -438,9 +468,6 @@
                         // new worker: forget the last MultiPV option so the
                         // next search re-applies it (fresh engines default to 1).
                         appliedMultipv = 0;
-                        // default: limit strength. setElo() will override this
-                        // to false for mode 3000 (unlimited full power).
-                        T.stockfishWorker.postMessage('setoption name UCI_LimitStrength value true');
                         // allocate hash table for position caching (16MB default, setElo() bumps to 32MB for mode 3000).
                         T.stockfishWorker.postMessage('setoption name Hash value 16');
                         setElo(T.currentElo);
@@ -468,10 +495,12 @@
                         }
                         const match = line.match(/bestmove ([a-h][1-8][a-h][1-8])/);
                         if (match) {
-                            // publish the multi-PV candidates for the LINES tab
-                            // and draw them (all 3 or best only, per setting).
-                            updateCandidateLines();
-                            showMove(chooseStyledMove(match[1]));
+                            // build + publish the multi-PV candidates for the
+                            // LINES tab, then pick which one to recommend
+                            // (play style + deliberate weakness) and draw it.
+                            const lines = updateCandidateLines();
+                            T.recommendedMove = pickRecommendedMove(lines, match[1], currentConfig());
+                            showMove(T.recommendedMove);
                         }
                         T.analyzing = false;
                         clearAnalyzeWatchdog();
@@ -530,28 +559,23 @@
     // called when user changes elo in the widget, on startup,
     // or when the play style changes (re-applies contempt).
     //
-    // for levels 1000-2800: UCI_LimitStrength = true, UCI_Elo = target.
-    //   this makes stockfish play at a capped rating.
-    // for level 3000 (unlimited): UCI_LimitStrength = false.
-    //   no artificial cap — full stockfish strength.
-    //   hash bumped to 32MB.
+    // this build has no UCI_LimitStrength / UCI_Elo, so we drive the
+    // knobs it does support: Skill Level and Skill Level Maximum Error.
+    // depth is applied per search in analyze(); the extra blunderRate
+    // weakening happens in pickRecommendedMove().
+    // level 3000 (unlimited) gets a bigger hash table and full skill.
     function setElo(elo) {
         T.currentElo = elo;
-        const configTable = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
-        const cfg = configTable[elo] || configTable['1000'];
+        const cfg = currentConfig();
         if (T.engineReady && T.stockfishWorker) {
             if (cfg.unlimited) {
-                // mode 3000: disable strength limiter for full stockfish power.
-                // UCI_LimitStrength false = no artificial cap on engine strength.
-                // also bump hash to 32MB for deeper search caching.
-                T.stockfishWorker.postMessage('setoption name UCI_LimitStrength value false');
+                // mode 3000: full stockfish power, 32MB hash for caching.
                 T.stockfishWorker.postMessage('setoption name Hash value 32');
             } else {
-                T.stockfishWorker.postMessage('setoption name UCI_LimitStrength value true');
                 T.stockfishWorker.postMessage('setoption name Hash value 16');
-                T.stockfishWorker.postMessage(`setoption name UCI_Elo value ${cfg.uciElo}`);
             }
             T.stockfishWorker.postMessage(`setoption name Skill Level value ${cfg.skillLevel}`);
+            T.stockfishWorker.postMessage(`setoption name Skill Level Maximum Error value ${cfg.maxError}`);
             // play style owns contempt (balanced/aggressive/defensive)
             applyStyleOptions();
         }
@@ -611,12 +635,11 @@
     // arrow shows immediately if it's our turn, otherwise stored
     // in pendingArrows so it appears the instant our turn arrives.
     function showMove(move) {
-        // build arrows from the candidate lines: 3 colored arrows with
-        // percentage badges, or a single best-move arrow (setting).
         const lines = T.candidateLines || [];
-        let arrows = arrowsFromLines(lines, !T.showAllLines);
+        const ordered = orderLinesByRecommended(lines, move);
+        let arrows = arrowsFromLines(ordered, !T.showAllLines);
 
-        // fall back to the styled move if multi-PV data is missing
+        // fall back to the picked move if multi-PV data is missing
         if (!arrows.length) arrows = [{ move }];
 
         T.pendingArrows = arrows;
@@ -674,6 +697,6 @@
     window.SusanooEngine = {
         ELO_LEVELS, ELO_LABELS, ELO_CONFIG, COMBAT_CONFIG, PLAY_STYLES, TIME_PRESETS,
         initEngine, setElo, analyze, showMove, applyCombatConfig, analyzeEval,
-        setPlayStyle
+        setPlayStyle, orderLinesByRecommended, pickRecommendedMove
     };
 })();

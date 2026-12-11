@@ -520,10 +520,14 @@
     }
 
     // redraw board arrows from the current candidate lines + mode.
+    // keeps the recommended (possibly weakened) move in the primary slot.
     function applyLinesToBoard() {
         const lines = T.candidateLines || [];
         if (!lines.length) return;
-        const use = T.showAllLines ? lines : lines.slice(0, 1);
+        const ordered = (window.SusanooEngine && window.SusanooEngine.orderLinesByRecommended)
+            ? window.SusanooEngine.orderLinesByRecommended(lines, T.recommendedMove)
+            : lines;
+        const use = T.showAllLines ? ordered : ordered.slice(0, 1);
         T.arrows = use.map(l => ({ move: l.move, prob: l.prob }));
         T.pendingArrows = T.arrows.map(a => ({ ...a }));
         T.forceRedraw = true;
