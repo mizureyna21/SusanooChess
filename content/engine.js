@@ -29,10 +29,10 @@
 // always alternate candidates for blunderRate to pick from.)
 //
 // want to add a new elo level? add it to ELO_LEVELS, ELO_LABELS,
-// ELO_CONFIG, and COMBAT_CONFIG. keep them in sync or the widget
+// ELO_CONFIG, and SHOGUN_CONFIG. keep them in sync or the widget
 // will break.
 //
-// COMBAT mode uses COMBAT_CONFIG instead — same elo keys but
+// SHOGUN mode uses SHOGUN_CONFIG instead — same elo keys but
 // with higher depth and skill for each level. it's basically
 // "try harder" mode.
 //
@@ -140,10 +140,10 @@
         '3000': { skillLevel: 20, depth: 22, maxError: 0,    blunderRate: 0,     movetime: 3000, unlimited: true }
     };
 
-    // combat mode — same keys, but stronger: deeper search, higher
+    // shogun mode — same keys, but stronger: deeper search, higher
     // skill, smaller error allowance and fewer deliberate blunders.
-    // combat @ level ≈ normal @ level + ~300 elo. kicks in on COMBAT.
-    const COMBAT_CONFIG = {
+    // shogun @ level ≈ samurai @ level + ~300 elo. kicks in on SHOGUN.
+    const SHOGUN_CONFIG = {
         '1000': { skillLevel: 4,  depth: 4,  maxError: 500,  blunderRate: 0.30 },
         '1200': { skillLevel: 6,  depth: 6,  maxError: 380,  blunderRate: 0.24 },
         '1300': { skillLevel: 8,  depth: 8,  maxError: 300,  blunderRate: 0.19 },
@@ -162,7 +162,7 @@
 
     // the config table in effect for the current mode + level.
     function currentConfig() {
-        const table = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
+        const table = T.shogunMode ? SHOGUN_CONFIG : ELO_CONFIG;
         return table[T.currentElo] || table['1000'];
     }
 
@@ -201,7 +201,7 @@
         // scale timeout: use the effective movetime (time-control preset
         // wins over the ELO config) + 5s buffer, otherwise base 15s +
         // 1.5s per depth level above 10.
-        const configTable = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
+        const configTable = T.shogunMode ? SHOGUN_CONFIG : ELO_CONFIG;
         const cfg = configTable[T.currentElo] || configTable['1000'];
         const { movetime, depth } = effectiveTime(cfg);
         const timeout = movetime
@@ -602,7 +602,7 @@
     }
 
     // send a position to stockfish for analysis.
-    // picks config from COMBAT_CONFIG or ELO_CONFIG based on mode.
+    // picks config from SHOGUN_CONFIG or ELO_CONFIG based on mode.
     // if already analyzing, send 'stop' first to abort the previous
     // search — this prevents the "stuck analysis" issue where a
     // new position never gets analyzed because analyzing=true.
@@ -617,7 +617,7 @@
         T.analyzing = true;
         T.evalOnlySearch = false;
         startAnalyzeWatchdog();
-        const configTable = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
+        const configTable = T.shogunMode ? SHOGUN_CONFIG : ELO_CONFIG;
         const cfg = configTable[T.currentElo] || configTable['1000'];
         // don't send 'ucinewgame' here — it resets the hash table
         // and kills all cached positions. only sent on actual new games.
@@ -671,10 +671,10 @@
         D.draw(true);
     }
 
-    // switch to combat-level config on the running engine.
+    // switch to shogun-level config on the running engine.
     // identical to setElo() — the config table selection is driven
-    // by T.combatMode, so we just re-apply the full elo+style config.
-    function applyCombatConfig() {
+    // by T.shogunMode, so we just re-apply the full elo+style config.
+    function applyShogunConfig() {
         setElo(T.currentElo);
     }
 
@@ -713,7 +713,7 @@
         // actually moves (accuracy would be skipped otherwise).
         // in bullet presets, shrink the budget so this eval search can't
         // eat the time our own move analysis needs on the next turn.
-        const configTable = T.combatMode ? COMBAT_CONFIG : ELO_CONFIG;
+        const configTable = T.shogunMode ? SHOGUN_CONFIG : ELO_CONFIG;
         const cfg = configTable[T.currentElo] || configTable['1000'];
         const eff = effectiveTime(cfg);
         const evalMs = Math.max(300, Math.min(1500, eff.movetime || 1500));
@@ -721,9 +721,11 @@
     }
 
     window.SusanooEngine = {
-        ELO_LEVELS, ELO_LABELS, ELO_CONFIG, COMBAT_CONFIG, PLAY_STYLES, TIME_PRESETS,
-        initEngine, setElo, analyze, showMove, applyCombatConfig, analyzeEval,
+        ELO_LEVELS, ELO_LABELS, ELO_CONFIG, SHOGUN_CONFIG, PLAY_STYLES, TIME_PRESETS,
+        initEngine, setElo, analyze, showMove, applyShogunConfig, analyzeEval,
         setPlayStyle, orderLinesByRecommended, pickRecommendedMove,
-        effectiveTime, effectiveDepth
+        effectiveTime, effectiveDepth,
+        // legacy aliases (pre-rename names)
+        COMBAT_CONFIG: SHOGUN_CONFIG, applyCombatConfig: applyShogunConfig
     };
 })();

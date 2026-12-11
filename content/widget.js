@@ -6,7 +6,7 @@
 // handles every user interaction:
 //   - tab navigation (engine, info, style, lines, eval)
 //   - elo stepper with level labels
-//   - mode switching (account / combat / threat)
+//   - mode switching (samurai / shogun / oni)
 //   - time-control presets + custom thinking time
 //   - arrow mode, arrow color, play style, eval bar, theme
 //   - drag-to-move, minimize, hide
@@ -163,9 +163,9 @@
                             <div class="panel-section">
                                 <span class="section-label">MODE</span>
                                 <div class="segmented segmented-3" role="group" aria-label="Engine mode">
-                                    <button class="mode-btn segment account active" type="button" data-mode="account" aria-pressed="true">ACCOUNT</button>
-                                    <button class="mode-btn segment combat" type="button" data-mode="combat" aria-pressed="false">COMBAT</button>
-                                    <button class="mode-btn segment threat" type="button" data-mode="threat" aria-pressed="false">THREAT</button>
+                                    <button class="mode-btn segment samurai active" type="button" data-mode="samurai" aria-pressed="true">SAMURAI</button>
+                                    <button class="mode-btn segment shogun" type="button" data-mode="shogun" aria-pressed="false">SHOGUN</button>
+                                    <button class="mode-btn segment oni" type="button" data-mode="oni" aria-pressed="false">ONI</button>
                                 </div>
                             </div>
                             <div class="panel-section">
@@ -668,11 +668,11 @@
         if (apDelayMinus) apDelayMinus.addEventListener('click', () => bumpAutoPlayDelay(-AP_DELAY_STEP));
         if (apDelayPlus) apDelayPlus.addEventListener('click', () => bumpAutoPlayDelay(AP_DELAY_STEP));
 
-        // mode switching: account / combat / threat (mutually exclusive).
-        // combat uses the stronger COMBAT_CONFIG; threat is a placeholder.
+        // mode switching: samurai / shogun / oni (mutually exclusive).
+        // shogun uses the stronger SHOGUN_CONFIG; oni is a placeholder.
         widget.querySelectorAll('.mode-btn').forEach((btn) => {
             btn.addEventListener('click', function () {
-                const mode = this.dataset.mode || 'account';
+                const mode = this.dataset.mode || 'samurai';
                 widget.querySelectorAll('.mode-btn').forEach((b) => {
                     b.classList.remove('active');
                     b.setAttribute('aria-pressed', 'false');
@@ -680,17 +680,17 @@
                 this.classList.add('active');
                 this.setAttribute('aria-pressed', 'true');
                 T.currentMode = mode;
-                T.combatMode = (mode === 'combat');
-                if (T.combatMode) {
-                    Eng.applyCombatConfig();
-                    showStatusNotification('COMBAT MODE: ON');
-                } else if (mode === 'threat') {
-                    showStatusNotification('THREAT MODE');
+                T.shogunMode = (mode === 'shogun');
+                if (T.shogunMode) {
+                    Eng.applyShogunConfig();
+                    showStatusNotification('SHOGUN MODE: ON');
+                } else if (mode === 'oni') {
+                    showStatusNotification('ONI MODE');
                 } else {
                     Eng.setElo(T.currentElo);
-                    showStatusNotification('ACCOUNT MODE');
+                    showStatusNotification('SAMURAI MODE');
                 }
-                // combat/account have different base depths — refresh readout
+                // shogun/samurai have different base depths — refresh readout
                 renderDepth(widget);
                 updateInfoDisplay();
                 D.clearArrows();
@@ -935,16 +935,19 @@
             // paint the candidate list with whatever is already collected
             renderCandidateLines(T.candidateLines);
 
-            // restore engine mode (account / combat / threat)
+            // restore engine mode (samurai / shogun / oni), migrating
+            // values stored by older versions (account/combat/threat)
             if (result.engineMode) {
-                T.currentMode = result.engineMode;
-                T.combatMode = (result.engineMode === 'combat');
+                const legacyModes = { account: 'samurai', combat: 'shogun', threat: 'oni' };
+                const restoredMode = legacyModes[result.engineMode] || result.engineMode;
+                T.currentMode = restoredMode;
+                T.shogunMode = (restoredMode === 'shogun');
                 widget.querySelectorAll('.mode-btn').forEach((b) => {
-                    const on = b.dataset.mode === result.engineMode;
+                    const on = b.dataset.mode === restoredMode;
                     b.classList.toggle('active', on);
                     b.setAttribute('aria-pressed', on ? 'true' : 'false');
                 });
-                if (T.combatMode && T.engineReady) Eng.applyCombatConfig();
+                if (T.shogunMode && T.engineReady) Eng.applyShogunConfig();
             }
 
             // restore play style (default: balanced)

@@ -58,13 +58,13 @@ window.SusanooState = {
     // stockfish engine (runs in a blob Worker)
     stockfishWorker: null,
     engineReady: false,
-    currentElo: '1000',   // string key into ELO_CONFIG / COMBAT_CONFIG
+    currentElo: '1000',   // string key into ELO_CONFIG / SHOGUN_CONFIG
     analyzing: false,      // true while waiting for bestmove
     myTurnColor: null,     // which color we're playing this game
 
     // mode flags
-    combatMode: false,     // deeper analysis, higher depth/skill
-    currentMode: 'account', // 'account' | 'combat' | 'threat'
+    shogunMode: false,     // stronger config (deeper analysis, higher depth/skill)
+    currentMode: 'samurai', // 'samurai' | 'shogun' | 'oni'
 
     // time control preset (bullet 1+0, blitz 3+2, ...) — key into
     // Eng.TIME_PRESETS. caps how long the engine thinks per move so
