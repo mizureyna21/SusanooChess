@@ -1,15 +1,34 @@
+<p align="center">
+  <img src="icons/susanoochess.png" width="120" alt="SusanooChess logo">
+</p>
+
 # Susanoo Chess - Chess Engine
+
+<p align="center">
+  <a href="https://github.com/mizureyna21/SusanooChess/releases/latest"><img src="https://img.shields.io/github/v/release/mizureyna21/SusanooChess?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPLv3"></a>
+  <img src="https://img.shields.io/badge/Chrome-MV3-%234285F4" alt="Chrome Manifest V3">
+</p>
 
 **English** | [Bahasa Indonesia](README.md)
 
 A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis on chess.com. The engine runs in your browser, not on a server.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/widget.png" width="340" alt="SusanooChess widget">
+</p>
+<p align="center">
+  <img src="docs/screenshots/board.png" width="560" alt="MultiPV candidate arrows on the board">
+</p>
 
 ## Main Features
 
 ### Engine
 - **Local Stockfish (WASM)** — runs through a Blob Worker in the browser
 - **14 ELO levels** — Bronze (1000) to Stockfish (3000). Each level has its own Skill Level, depth, error limit, and blunder rate; the full table is under ELO Configuration
-- **Combat Mode** — same config, stronger: deeper search and higher skill at every ELO level
+- **Shogun Mode** — a stronger version of Samurai mode: deeper search and higher skill at every ELO level
 - **Time control presets** — OFF, 1+0, 2+1, 3+2, 5+0, or 10+0. A preset caps how long the engine thinks per move, so suggestions don't arrive late in fast games. You can change the ms cap manually with the − / + stepper (100 ms steps, 100–30000 range)
 - **Play style** — Balanced always takes the best move. Aggressive picks the capturing candidate, Defensive picks a non-capturing one. Controlled through Contempt and MultiPV move selection
 - **Hash table** — 16MB, or 32MB at level 3000
@@ -37,7 +56,7 @@ A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis o
 
 ### Chrome / Edge / Brave / Lemur (Android)
 
-1. Clone this repo (or download the ZIP and extract it)
+1. Clone this repo, or download the [latest release ZIP](https://github.com/mizureyna21/SusanooChess/releases/latest) and extract it
 2. Open `chrome://extensions` (or `edge://extensions`)
 3. Turn on **Developer mode** (top-right toggle)
 4. Click **Load unpacked**
@@ -171,9 +190,9 @@ This Stockfish build **does not expose** `UCI_LimitStrength`/`UCI_Elo`. We verif
 
 *Note*: `Contempt` is now controlled by play style (Balanced=0, Aggressive=+60, Defensive=-60), not hardcoded at level 3000.
 
-### Combat Mode
+### Shogun Mode
 
-Same config, stronger: deeper search, higher Skill, smaller error tolerance, and rarer blunders. Roughly equivalent to +300 ELO over the same normal level. Combat 3000 is still full-strength Stockfish with no weakening.
+Same config, stronger: deeper search, higher Skill, smaller error tolerance, and rarer blunders. Roughly equivalent to +300 ELO over the same Samurai level. Shogun 3000 is still full-strength Stockfish with no weakening.
 
 ### Time Control
 
@@ -205,7 +224,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
 1. Open chess.com and start a game
 2. The widget appears in the top-right
 3. Use the ENGINE tab to:
-   - Pick a mode: ACCOUNT (normal), COMBAT (stronger), THREAT
+   - Pick a mode: SAMURAI (normal), SHOGUN (stronger), ONI (placeholder)
    - Set your ELO with the slider
    - Pick a TIME CONTROL preset (OFF / 1+0 / 2+1 / 3+2 / 5+0 / 10+0)
    - Set thinking time per move with the MS stepper (− / +, 100–30000 ms)

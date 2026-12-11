@@ -1,15 +1,34 @@
+<p align="center">
+  <img src="icons/susanoochess.png" width="120" alt="Logo SusanooChess">
+</p>
+
 # Susanoo Chess - Chess Engine
+
+<p align="center">
+  <a href="https://github.com/mizureyna21/SusanooChess/releases/latest"><img src="https://img.shields.io/github/v/release/mizureyna21/SusanooChess?label=release" alt="Rilis terbaru"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="Lisensi GPLv3"></a>
+  <img src="https://img.shields.io/badge/Chrome-MV3-%234285F4" alt="Chrome Manifest V3">
+</p>
 
 **Bahasa Indonesia** | [English](README.en.md)
 
 Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis Stockfish WASM di chess.com. Engine jalan di browser, bukan di server.
+
+## Tampilan
+
+<p align="center">
+  <img src="docs/screenshots/widget.png" width="340" alt="Widget SusanooChess">
+</p>
+<p align="center">
+  <img src="docs/screenshots/board.png" width="560" alt="Panah kandidat MultiPV di papan">
+</p>
 
 ## Fitur Utama
 
 ### Engine
 - **Stockfish lokal (WASM)** — jalan lewat Blob Worker di browser
 - **14 Level ELO** — Bronze (1000) hingga Stockfish (3000). Tiap level punya Skill Level, depth, batas error, dan blunder rate sendiri; tabel lengkapnya ada di bagian Konfigurasi ELO
-- **Combat Mode** — config yang sama, tapi lebih kuat: depth dan skill lebih tinggi di setiap level ELO
+- **Mode Shogun** — versi lebih kuat dari mode Samurai: depth dan skill lebih tinggi di setiap level ELO
 - **Preset time control** — OFF, 1+0, 2+1, 3+2, 5+0, atau 10+0. Preset membatasi berapa lama engine berpikir per langkah, supaya saran tidak terlambat di game cepat. Batas ms bisa diubah manual dengan stepper − / + (kelipatan 100 ms, rentang 100–30000)
 - **Play style** — Balanced selalu ambil langkah terbaik. Aggressive memilih kandidat yang menangkap, Defensive memilih yang tidak. Diatur lewat Contempt dan pemilihan langkah MultiPV
 - **Hash table** — 16MB, atau 32MB di level 3000
@@ -37,7 +56,7 @@ Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis Stockfish WAS
 
 ### Chrome / Edge / Brave / Lemur (Android)
 
-1. Clone repo ini (atau download ZIP lalu ekstrak)
+1. Clone repo ini, atau unduh [ZIP rilis terbaru](https://github.com/mizureyna21/SusanooChess/releases/latest) lalu ekstrak
 2. Buka `chrome://extensions` (atau `edge://extensions`)
 3. Aktifkan **Developer mode** (toggle kanan atas)
 4. Klik **Load unpacked**
@@ -171,9 +190,9 @@ Build Stockfish ini **tidak mengekspos** `UCI_LimitStrength`/`UCI_Elo`. Kami ver
 
 *Catatan*: `Contempt` kini dikendalikan oleh play style (Balanced=0, Aggressive=+60, Defensive=-60), bukan hardcoded di level 3000.
 
-### Combat Mode
+### Mode Shogun
 
-Config yang sama, tapi lebih kuat: depth lebih dalam, Skill lebih tinggi, toleransi error lebih kecil, dan blunder lebih jarang. Kira-kira setara +300 ELO dari level normal yang sama. Combat 3000 tetap Stockfish penuh tanpa pelemahan.
+Config yang sama, tapi lebih kuat: depth lebih dalam, Skill lebih tinggi, toleransi error lebih kecil, dan blunder lebih jarang. Kira-kira setara +300 ELO dari level Samurai yang sama. Shogun 3000 tetap Stockfish penuh tanpa pelemahan.
 
 ### Time Control
 
@@ -205,7 +224,7 @@ Stepper `DEPTH` (1–30 ply) mengatur **batas atas** kedalaman pencarian, dan se
 1. Buka chess.com dan mulai game
 2. Widget akan muncul di kanan atas
 3. Gunakan tab ENGINE untuk:
-   - Pilih mode: ACCOUNT (normal), COMBAT (lebih kuat), THREAT
+   - Pilih mode: SAMURAI (normal), SHOGUN (lebih kuat), ONI (placeholder)
    - Atur ELO dengan slider
    - Pilih preset TIME CONTROL (OFF / 1+0 / 2+1 / 3+2 / 5+0 / 10+0)
    - Atur thinking time per langkah dengan stepper MS (− / +, 100–30000 ms)
