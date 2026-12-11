@@ -137,15 +137,21 @@
 .widget-brand-mark {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: var(--r-md);
-    background: var(--accent-soft);
+    background: var(--surface-3);
     color: var(--accent);
+    overflow: hidden;
     flex: 0 0 auto;
 }
 
-.widget-brand-mark svg { width: 14px; height: 14px; }
+.widget-brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
 
 .widget-title {
     font-size: 12px;

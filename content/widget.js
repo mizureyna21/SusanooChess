@@ -76,8 +76,7 @@
         minus: '<path d="M6 12h12"/>',
         plus: '<path d="M12 6v12M6 12h12"/>',
         activity: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
-        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-        crown: '<path d="M4 8l4 3 4-6 4 6 4-3-2 10H6L4 8Z"/>'
+        target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
     };
 
     function icon(name, cls) {
@@ -110,7 +109,7 @@
         widget.innerHTML = `
             <div class="widget-header">
                 <div class="widget-brand">
-                    <span class="widget-brand-mark">${icon('crown')}</span>
+                    <span class="widget-brand-mark"><img src="${chrome.runtime.getURL('icons/susanoochess.png')}" alt="" width="24" height="24"></span>
                     <span class="widget-title">SUSANOO</span>
                     <span class="widget-status connected" id="widget-status-dot" role="img" aria-label="Engine connected"></span>
                 </div>
