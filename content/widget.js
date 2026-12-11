@@ -158,47 +158,59 @@
                 <div class="tab-content-container">
                     <!-- ENGINE: mode, strength, time control, actions -->
                     <div class="tab-content active" role="tabpanel" id="panel-engine" aria-labelledby="tab-engine" data-content="engine">
-                        <div class="widget-modes" role="group" aria-label="Engine mode">
-                            <button class="mode-btn account active" type="button" data-mode="account" aria-pressed="true">ACCOUNT</button>
-                            <button class="mode-btn combat" type="button" data-mode="combat" aria-pressed="false">COMBAT</button>
-                            <button class="mode-btn threat" type="button" data-mode="threat" aria-pressed="false">THREAT</button>
-                        </div>
-                        <div class="widget-elo">
-                            <span class="section-label" id="elo-label-heading">ENGINE STRENGTH</span>
-                            <div class="elo-slider" role="group" aria-labelledby="elo-label-heading">
-                                <button class="elo-arrow" type="button" data-action="first" aria-label="Lowest strength">${icon('first')}</button>
-                                <button class="elo-arrow" type="button" data-action="prev" aria-label="Decrease strength">${icon('prev')}</button>
-                                <div class="elo-display" aria-live="polite">
-                                    <span class="elo-value" id="elo-value">1000</span>
-                                    <span class="elo-label" id="elo-label">BRONZE</span>
+                        <div class="panel">
+                            <div class="panel-section">
+                                <span class="section-label">MODE</span>
+                                <div class="segmented segmented-3" role="group" aria-label="Engine mode">
+                                    <button class="mode-btn segment account active" type="button" data-mode="account" aria-pressed="true">ACCOUNT</button>
+                                    <button class="mode-btn segment combat" type="button" data-mode="combat" aria-pressed="false">COMBAT</button>
+                                    <button class="mode-btn segment threat" type="button" data-mode="threat" aria-pressed="false">THREAT</button>
                                 </div>
-                                <button class="elo-arrow" type="button" data-action="next" aria-label="Increase strength">${icon('next')}</button>
-                                <button class="elo-arrow" type="button" data-action="last" aria-label="Highest strength">${icon('last')}</button>
                             </div>
-                        </div>
-                        <div class="time-section">
-                            <span class="section-label">TIME CONTROL</span>
-                            <div class="time-grid" role="group" aria-label="Time control preset">
-                                <button class="time-chip active" type="button" data-time="off" aria-pressed="true">OFF</button>
-                                <button class="time-chip" type="button" data-time="bullet10" aria-pressed="false">1+0</button>
-                                <button class="time-chip" type="button" data-time="bullet21" aria-pressed="false">2+1</button>
-                                <button class="time-chip" type="button" data-time="blitz32" aria-pressed="false">3+2</button>
-                                <button class="time-chip" type="button" data-time="blitz50" aria-pressed="false">5+0</button>
-                                <button class="time-chip" type="button" data-time="rapid10" aria-pressed="false">10+0</button>
-                            </div>
-                            <div class="time-ms-row" id="time-ms-row" style="display:none">
-                                <button class="time-ms-btn" type="button" id="time-ms-minus" aria-label="Decrease thinking time">${icon('minus')}</button>
-                                <div class="time-ms-display">
-                                    <span class="time-ms-label">THINKING</span>
-                                    <span class="time-ms-value" id="time-ms-value">600</span>
-                                    <span class="time-ms-unit">MS</span>
+                            <div class="panel-section">
+                                <div class="panel-head">
+                                    <span class="section-label" id="elo-label-heading">STRENGTH</span>
+                                    <span class="strength-tag" id="elo-label">BRONZE</span>
                                 </div>
-                                <button class="time-ms-btn" type="button" id="time-ms-plus" aria-label="Increase thinking time">${icon('plus')}</button>
+                                <div class="strength-row" role="group" aria-labelledby="elo-label-heading">
+                                    <button class="elo-arrow icon-btn" type="button" data-action="prev" aria-label="Decrease strength">${icon('minus')}</button>
+                                    <div class="strength-value" aria-live="polite">
+                                        <span id="elo-value">1000</span>
+                                        <span class="strength-unit">ELO</span>
+                                    </div>
+                                    <button class="elo-arrow icon-btn" type="button" data-action="next" aria-label="Increase strength">${icon('plus')}</button>
+                                </div>
+                                <input class="strength-range" type="range" id="elo-range" min="0" max="${Eng.ELO_LEVELS.length - 1}" step="1" value="0" aria-label="Strength level">
+                                <div class="range-scale" aria-hidden="true"><span>1000</span><span>3000</span></div>
+                            </div>
+                            <div class="panel-section">
+                                <span class="section-label">TIME CONTROL</span>
+                                <div class="time-grid" role="group" aria-label="Time control preset">
+                                    <button class="time-chip active" type="button" data-time="off" aria-pressed="true">OFF</button>
+                                    <button class="time-chip" type="button" data-time="bullet10" aria-pressed="false">1+0</button>
+                                    <button class="time-chip" type="button" data-time="bullet21" aria-pressed="false">2+1</button>
+                                    <button class="time-chip" type="button" data-time="blitz32" aria-pressed="false">3+2</button>
+                                    <button class="time-chip" type="button" data-time="blitz50" aria-pressed="false">5+0</button>
+                                    <button class="time-chip" type="button" data-time="rapid10" aria-pressed="false">10+0</button>
+                                </div>
+                                <div class="time-ms-row" id="time-ms-row" style="display:none">
+                                    <button class="time-ms-btn" type="button" id="time-ms-minus" aria-label="Decrease thinking time">${icon('minus')}</button>
+                                    <div class="time-ms-display">
+                                        <span class="time-ms-label">THINKING</span>
+                                        <span class="time-ms-value" id="time-ms-value">600</span>
+                                        <span class="time-ms-unit">MS</span>
+                                    </div>
+                                    <button class="time-ms-btn" type="button" id="time-ms-plus" aria-label="Increase thinking time">${icon('plus')}</button>
+                                </div>
                             </div>
                         </div>
-                        <div class="widget-actions">
-                            <button class="action-btn hide" type="button" id="hide-btn">${icon('hide')}<span>HIDE</span></button>
-                            <button class="action-btn auto active" type="button" id="auto-btn" aria-pressed="true">${icon('auto')}<span>AUTO</span></button>
+                        <div class="panel-footer">
+                            <button class="switch-row" type="button" id="auto-btn" role="switch" aria-checked="true">
+                                <span class="switch-icon">${icon('auto')}</span>
+                                <span class="switch-copy"><span class="switch-title">Auto analyze</span><span class="switch-desc">Suggest moves as the game runs</span></span>
+                                <span class="switch-track"><span class="switch-thumb"></span></span>
+                            </button>
+                            <button class="text-btn" type="button" id="hide-btn">${icon('hide')}<span>Hide widget</span></button>
                         </div>
                     </div>
 
@@ -245,79 +257,76 @@
 
                     <!-- STYLE: play style picker -->
                     <div class="tab-content" role="tabpanel" id="panel-style" aria-labelledby="tab-style" data-content="style" style="display:none">
-                        <div class="arrow-section">
-                            <span class="section-label">PLAY STYLE</span>
-                            <div class="style-grid" role="group" aria-label="Play style">
-                                <button class="style-card active" type="button" data-style="balanced" aria-pressed="true">
-                                    <span class="arrow-mode-icon">${icon('scale')}</span>
-                                    <span class="style-copy"><span class="arrow-mode-title">BALANCED</span><span class="arrow-mode-desc">Always the best move</span></span>
-                                </button>
-                                <button class="style-card" type="button" data-style="aggressive" aria-pressed="false">
-                                    <span class="arrow-mode-icon">${icon('sword')}</span>
-                                    <span class="style-copy"><span class="arrow-mode-title">AGGRESSIVE</span><span class="arrow-mode-desc">Prefers captures, sharp play</span></span>
-                                </button>
-                                <button class="style-card" type="button" data-style="defensive" aria-pressed="false">
-                                    <span class="arrow-mode-icon">${icon('shield')}</span>
-                                    <span class="style-copy"><span class="arrow-mode-title">DEFENSIVE</span><span class="arrow-mode-desc">Solid and quiet, avoids risk</span></span>
-                                </button>
+                        <div class="panel">
+                            <div class="panel-section">
+                                <span class="section-label">PLAY STYLE</span>
+                                <div class="style-grid" role="group" aria-label="Play style">
+                                    <button class="style-card active" type="button" data-style="balanced" aria-pressed="true">
+                                        <span class="arrow-mode-icon">${icon('scale')}</span>
+                                        <span class="style-copy"><span class="arrow-mode-title">BALANCED</span><span class="arrow-mode-desc">Always the best move</span></span>
+                                        <span class="choice-check">${icon('on')}</span>
+                                    </button>
+                                    <button class="style-card" type="button" data-style="aggressive" aria-pressed="false">
+                                        <span class="arrow-mode-icon">${icon('sword')}</span>
+                                        <span class="style-copy"><span class="arrow-mode-title">AGGRESSIVE</span><span class="arrow-mode-desc">Prefers captures, sharp play</span></span>
+                                        <span class="choice-check">${icon('on')}</span>
+                                    </button>
+                                    <button class="style-card" type="button" data-style="defensive" aria-pressed="false">
+                                        <span class="arrow-mode-icon">${icon('shield')}</span>
+                                        <span class="style-copy"><span class="arrow-mode-title">DEFENSIVE</span><span class="arrow-mode-desc">Solid and quiet, avoids risk</span></span>
+                                        <span class="choice-check">${icon('on')}</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- ARROW: mode + color -->
                     <div class="tab-content" role="tabpanel" id="panel-arrow" aria-labelledby="tab-arrow" data-content="arrow" style="display:none">
-                        <div class="arrow-section">
-                            <span class="section-label">ARROW MODE</span>
-                            <div class="arrow-mode-grid" role="group" aria-label="Arrow mode">
-                                <button class="arrow-mode-card" type="button" data-mode="highlight" aria-pressed="false">
-                                    <span class="arrow-mode-icon">${icon('highlight')}</span>
-                                    <span class="arrow-mode-title">HIGHLIGHT</span>
-                                    <span class="arrow-mode-desc">Square highlights</span>
-                                </button>
-                                <button class="arrow-mode-card active" type="button" data-mode="arrow" aria-pressed="true">
-                                    <span class="arrow-mode-icon">${icon('arrow')}</span>
-                                    <span class="arrow-mode-title">ARROW</span>
-                                    <span class="arrow-mode-desc">Directional arrows</span>
-                                </button>
+                        <div class="panel">
+                            <div class="panel-section">
+                                <span class="section-label">ARROW MODE</span>
+                                <div class="segmented segmented-2" role="group" aria-label="Arrow mode">
+                                    <button class="arrow-mode-card segment" type="button" data-mode="highlight" aria-pressed="false">
+                                        ${icon('highlight')}<span class="arrow-mode-title">HIGHLIGHT</span>
+                                    </button>
+                                    <button class="arrow-mode-card segment active" type="button" data-mode="arrow" aria-pressed="true">
+                                        ${icon('arrow')}<span class="arrow-mode-title">ARROW</span>
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                        <div class="arrow-section">
-                            <span class="section-label">ARROW COLOR</span>
-                            <div class="arrow-color-grid" role="group" aria-label="Arrow color">
-                                <button class="arrow-color-card selected" type="button" data-color="#00f2ff" aria-label="Cyan" aria-pressed="true"><span class="arrow-color-preview" style="background:#00f2ff;"></span><span class="arrow-color-name">CYAN</span></button>
-                                <button class="arrow-color-card" type="button" data-color="#00ff88" aria-label="Green" aria-pressed="false"><span class="arrow-color-preview" style="background:#00ff88;"></span><span class="arrow-color-name">GREEN</span></button>
-                                <button class="arrow-color-card" type="button" data-color="#ff00ff" aria-label="Magenta" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff00ff;"></span><span class="arrow-color-name">MAGENTA</span></button>
-                                <button class="arrow-color-card" type="button" data-color="#ffff00" aria-label="Yellow" aria-pressed="false"><span class="arrow-color-preview" style="background:#ffff00;"></span><span class="arrow-color-name">YELLOW</span></button>
-                                <button class="arrow-color-card" type="button" data-color="#ff8800" aria-label="Orange" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff8800;"></span><span class="arrow-color-name">ORANGE</span></button>
+                            <div class="panel-section">
+                                <span class="section-label">ARROW COLOR</span>
+                                <div class="arrow-color-grid" role="group" aria-label="Arrow color">
+                                    <button class="arrow-color-card selected" type="button" data-color="#00f2ff" aria-label="Cyan" aria-pressed="true"><span class="arrow-color-preview" style="background:#00f2ff;"></span><span class="arrow-color-name">CYAN</span></button>
+                                    <button class="arrow-color-card" type="button" data-color="#00ff88" aria-label="Green" aria-pressed="false"><span class="arrow-color-preview" style="background:#00ff88;"></span><span class="arrow-color-name">GREEN</span></button>
+                                    <button class="arrow-color-card" type="button" data-color="#ff00ff" aria-label="Magenta" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff00ff;"></span><span class="arrow-color-name">MAGENTA</span></button>
+                                    <button class="arrow-color-card" type="button" data-color="#ffff00" aria-label="Yellow" aria-pressed="false"><span class="arrow-color-preview" style="background:#ffff00;"></span><span class="arrow-color-name">YELLOW</span></button>
+                                    <button class="arrow-color-card" type="button" data-color="#ff8800" aria-label="Orange" aria-pressed="false"><span class="arrow-color-preview" style="background:#ff8800;"></span><span class="arrow-color-name">ORANGE</span></button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- EVAL: eval bar toggle + theme picker -->
                     <div class="tab-content" role="tabpanel" id="panel-eval" aria-labelledby="tab-eval" data-content="eval" style="display:none">
-                        <div class="eval-section">
-                            <span class="section-label">EVALUATION BAR</span>
-                            <div class="eval-toggle-grid" role="group" aria-label="Evaluation bar">
-                                <button class="eval-toggle-card" type="button" data-eval="off" aria-pressed="false">
-                                    <span class="eval-toggle-icon">${icon('off')}</span>
-                                    <span class="eval-toggle-title">OFF</span>
-                                    <span class="eval-toggle-desc">Hide the bar</span>
-                                </button>
-                                <button class="eval-toggle-card active" type="button" data-eval="on" aria-pressed="true">
-                                    <span class="eval-toggle-icon">${icon('on')}</span>
-                                    <span class="eval-toggle-title">ON</span>
-                                    <span class="eval-toggle-desc">Live next to the board</span>
+                        <div class="panel">
+                            <div class="panel-section">
+                                <button class="switch-row" type="button" id="eval-switch" role="switch" aria-checked="true">
+                                    <span class="switch-icon">${icon('eval')}</span>
+                                    <span class="switch-copy"><span class="switch-title">Evaluation bar</span><span class="switch-desc">Live advantage next to the board</span></span>
+                                    <span class="switch-track"><span class="switch-thumb"></span></span>
                                 </button>
                             </div>
-                        </div>
-                        <div class="eval-section">
-                            <span class="section-label">THEME</span>
-                            <div class="theme-grid-compact" role="group" aria-label="Theme">
-                                <button class="theme-card active" type="button" data-theme="dark" aria-pressed="true"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #22d3ee 100%);"></span><span class="theme-name-compact">DARK</span></button>
-                                <button class="theme-card" type="button" data-theme="light" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #f4f6fa 0%, #0e7490 100%);"></span><span class="theme-name-compact">LIGHT</span></button>
-                                <button class="theme-card" type="button" data-theme="purple" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #c084fc 100%);"></span><span class="theme-name-compact">PURPLE</span></button>
-                                <button class="theme-card" type="button" data-theme="green" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #34d399 100%);"></span><span class="theme-name-compact">GREEN</span></button>
-                                <button class="theme-card" type="button" data-theme="orange" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #fb923c 100%);"></span><span class="theme-name-compact">ORANGE</span></button>
+                            <div class="panel-section">
+                                <span class="section-label">THEME</span>
+                                <div class="theme-grid-compact" role="group" aria-label="Theme">
+                                    <button class="theme-card active" type="button" data-theme="dark" aria-pressed="true"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #22d3ee 100%);"></span><span class="theme-name-compact">DARK</span></button>
+                                    <button class="theme-card" type="button" data-theme="light" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #f4f6fa 0%, #0e7490 100%);"></span><span class="theme-name-compact">LIGHT</span></button>
+                                    <button class="theme-card" type="button" data-theme="purple" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #c084fc 100%);"></span><span class="theme-name-compact">PURPLE</span></button>
+                                    <button class="theme-card" type="button" data-theme="green" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #34d399 100%);"></span><span class="theme-name-compact">GREEN</span></button>
+                                    <button class="theme-card" type="button" data-theme="orange" aria-pressed="false"><span class="theme-preview-compact" style="background: linear-gradient(135deg, #0b1016 0%, #fb923c 100%);"></span><span class="theme-name-compact">ORANGE</span></button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -419,6 +428,20 @@
         });
     }
 
+    // paint the strength readout + range fill. pure UI, no engine calls.
+    function renderStrength(widget) {
+        const eloValue = widget.querySelector('#elo-value');
+        const eloLabel = widget.querySelector('#elo-label');
+        const range = widget.querySelector('#elo-range');
+        if (eloValue) eloValue.textContent = Eng.ELO_LEVELS[currentEloIndex];
+        if (eloLabel) eloLabel.textContent = Eng.ELO_LABELS[currentEloIndex];
+        if (range) {
+            range.value = String(currentEloIndex);
+            const steps = Math.max(1, Eng.ELO_LEVELS.length - 1);
+            range.style.setProperty('--progress', ((currentEloIndex / steps) * 100).toFixed(2) + '%');
+        }
+    }
+
     // wire up all interactive elements in the widget.
     function setupWidgetEvents() {
         const widget = document.getElementById('susanoo-widget');
@@ -427,10 +450,7 @@
         // push the new value to the engine, and persist it.
         // also clears arrows because the old suggestion is invalid.
         function updateEloDisplay() {
-            const eloValue = widget.querySelector('#elo-value');
-            const eloLabel = widget.querySelector('#elo-label');
-            if (eloValue) eloValue.textContent = Eng.ELO_LEVELS[currentEloIndex];
-            if (eloLabel) eloLabel.textContent = Eng.ELO_LABELS[currentEloIndex];
+            renderStrength(widget);
             Eng.setElo(String(Eng.ELO_LEVELS[currentEloIndex]));
             chrome.storage.local.set({ elo: String(Eng.ELO_LEVELS[currentEloIndex]) });
             D.clearArrows();
@@ -438,16 +458,23 @@
             updateInfoDisplay();
         }
 
-        // elo stepper: first/prev/next/last navigate strength levels.
+        // strength stepper: prev/next buttons step through levels.
         widget.querySelectorAll('.elo-arrow').forEach((arrow) => {
             arrow.addEventListener('click', function () {
                 const action = this.dataset.action;
-                if (action === 'first') currentEloIndex = 0;
-                else if (action === 'prev') currentEloIndex = Math.max(0, currentEloIndex - 1);
+                if (action === 'prev') currentEloIndex = Math.max(0, currentEloIndex - 1);
                 else if (action === 'next') currentEloIndex = Math.min(Eng.ELO_LEVELS.length - 1, currentEloIndex + 1);
-                else if (action === 'last') currentEloIndex = Eng.ELO_LEVELS.length - 1;
                 updateEloDisplay();
             });
+        });
+
+        // strength range: direct jump to any level (keyboard accessible).
+        const eloRange = widget.querySelector('#elo-range');
+        if (eloRange) eloRange.addEventListener('input', function () {
+            const next = Math.max(0, Math.min(Eng.ELO_LEVELS.length - 1, parseInt(this.value, 10) || 0));
+            if (next === currentEloIndex) return;
+            currentEloIndex = next;
+            updateEloDisplay();
         });
 
         // minimize: collapses the widget body, keeps header visible.
@@ -466,8 +493,8 @@
         // auto mode toggle: when active, the engine analyzes automatically.
         const autoBtn = widget.querySelector('#auto-btn');
         if (autoBtn) autoBtn.addEventListener('click', function () {
-            const active = this.classList.toggle('active');
-            this.setAttribute('aria-pressed', active ? 'true' : 'false');
+            const active = this.getAttribute('aria-checked') !== 'true';
+            this.setAttribute('aria-checked', active ? 'true' : 'false');
             showStatusNotification(active ? 'AUTO: ON' : 'AUTO: OFF');
         });
 
@@ -620,21 +647,15 @@
             });
         });
 
-        // eval bar toggle cards (eval tab).
-        widget.querySelectorAll('.eval-toggle-card').forEach((card) => {
-            card.addEventListener('click', function () {
-                const on = this.dataset.eval === 'on';
-                widget.querySelectorAll('.eval-toggle-card').forEach((c) => {
-                    c.classList.remove('active');
-                    c.setAttribute('aria-pressed', 'false');
-                });
-                this.classList.add('active');
-                this.setAttribute('aria-pressed', 'true');
-                chrome.storage.local.set({ evalBar: on });
-                if (window.SusanooEval) window.SusanooEval.setEnabled(on);
-                T.evalBar = on;
-                showStatusNotification(`EVAL BAR: ${on ? 'ON' : 'OFF'}`);
-            });
+        // eval bar switch (eval tab). role="switch" + aria-checked.
+        const evalSwitch = widget.querySelector('#eval-switch');
+        if (evalSwitch) evalSwitch.addEventListener('click', function () {
+            const on = this.getAttribute('aria-checked') !== 'true';
+            this.setAttribute('aria-checked', on ? 'true' : 'false');
+            chrome.storage.local.set({ evalBar: on });
+            if (window.SusanooEval) window.SusanooEval.setEnabled(on);
+            T.evalBar = on;
+            showStatusNotification(`EVAL BAR: ${on ? 'ON' : 'OFF'}`);
         });
 
         // theme cards (eval tab).
@@ -663,14 +684,9 @@
             // restore elo level
             if (result.elo) {
                 const idx = Eng.ELO_LEVELS.indexOf(parseInt(result.elo));
-                if (idx !== -1) {
-                    currentEloIndex = idx;
-                    const v = widget.querySelector('#elo-value');
-                    const l = widget.querySelector('#elo-label');
-                    if (v) v.textContent = Eng.ELO_LEVELS[idx];
-                    if (l) l.textContent = Eng.ELO_LABELS[idx];
-                }
+                if (idx !== -1) currentEloIndex = idx;
             }
+            renderStrength(widget);
 
             // restore arrow mode (arrow or highlight)
             if (result.arrowMode) {
@@ -734,11 +750,8 @@
             const evalOn = result.evalBar !== false;
             T.evalBar = evalOn;
             if (window.SusanooEval) window.SusanooEval.setEnabled(evalOn);
-            widget.querySelectorAll('.eval-toggle-card').forEach((c) => {
-                const on = c.dataset.eval === (evalOn ? 'on' : 'off');
-                c.classList.toggle('active', on);
-                c.setAttribute('aria-pressed', on ? 'true' : 'false');
-            });
+            const evalSwitch = widget.querySelector('#eval-switch');
+            if (evalSwitch) evalSwitch.setAttribute('aria-checked', evalOn ? 'true' : 'false');
 
             // restore theme (default: dark)
             const theme = result.theme || 'dark';
