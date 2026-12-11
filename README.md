@@ -1,5 +1,7 @@
 # Susanoo Chess - Chess Engine
 
+**Bahasa Indonesia** | [English](README.en.md)
+
 Ekstensi Chrome/Edge/Brave (Manifest V3) yang menampilkan analisis Stockfish WASM di chess.com. Engine jalan di browser, bukan di server.
 
 ## Fitur Utama
