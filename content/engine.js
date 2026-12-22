@@ -357,6 +357,8 @@
     // positions are answered instantly, hard positions take longer.
     // 0 when humanize is off. jitter comes from the caller-visible
     // seeded stream so a re-shown arrow does not re-roll the delay.
+    // bullet presets (movetime <= 1000ms: 1+0, 2+1) cap the delay at
+    // 150ms — a full humanize pause eats too much of a 1+0 clock.
     function humanThinkMs(lines) {
         if (!T.humanize) return 0;
         if (!Array.isArray(lines) || !lines.length) return 0;
@@ -364,7 +366,10 @@
         const { factor } = complexityOf(lines);
         const base = 250 + factor * 550; // ~390ms easy … ~1130ms hard
         const rand = seededRand((T.analyzedFen || T.currentFen || '') + ':think');
-        return Math.round(base * (0.75 + rand() * 0.5));
+        let ms = Math.round(base * (0.75 + rand() * 0.5));
+        const preset = TIME_PRESETS[T.timePreset];
+        if (preset && preset.movetime && preset.movetime <= 1000) ms = Math.min(ms, 150);
+        return ms;
     }
 
     // `bestmove` is the fallback when there is no multi-PV data.
