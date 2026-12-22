@@ -616,25 +616,14 @@
                             // record which position this recommendation belongs
                             // to, so auto play never plays a stale move.
                             T.recommendedFen = T.analyzedFen || T.currentFen || null;
-                            // humanize: reveal after a variable think
-                            // time (book moves are familiar = instant).
-                            // the seq/fen guard drops the reveal if a
-                            // newer search superseded this position.
+                            // humanize: the data lands immediately (so
+                            // the monitor loop does not re-trigger
+                            // analysis while the reveal is pending);
+                            // only the drawing waits out the variable
+                            // think time (book moves = instant).
                             const thinkMs = openingMove ? 0 : humanThinkMs(lines);
                             T.humanThinkMs = thinkMs;
-                            if (thinkMs > 0) {
-                                const seq = ++showMoveSeq;
-                                const fenAtPick = T.recommendedFen;
-                                const moveAtPick = T.recommendedMove;
-                                showMoveTimer = setTimeout(() => {
-                                    showMoveTimer = null;
-                                    if (seq !== showMoveSeq) return;
-                                    if (T.recommendedFen !== fenAtPick) return;
-                                    showMove(moveAtPick);
-                                }, thinkMs);
-                            } else {
-                                showMove(T.recommendedMove);
-                            }
+                            showMove(T.recommendedMove, thinkMs);
                         }
                         T.analyzing = false;
                         clearAnalyzeWatchdog();
@@ -770,9 +759,13 @@
     }
 
     // called when stockfish returns a bestmove.
-    // arrow shows immediately if it's our turn, otherwise stored
-    // in pendingArrows so it appears the instant our turn arrives.
-    function showMove(move) {
+    // arrow data is stored immediately (pendingArrows so it appears
+    // the instant our turn arrives); with delayMs > 0 only the draw
+    // waits — the monitor loop must never see "no arrows" for a
+    // recommendation that already exists, or it re-triggers analysis
+    // and cancels the pending reveal in a loop. the seq/fen guard
+    // drops the delayed draw if a newer search superseded it.
+    function showMove(move, delayMs) {
         const lines = T.candidateLines || [];
         let ordered = orderLinesByRecommended(lines, move);
         // the picked move (e.g. an opening-book move) may not be among
@@ -793,7 +786,18 @@
         T.pendingArrows = arrows;
         T.arrows = arrows.map(a => ({ ...a }));
         T.forceRedraw = true;
-        D.draw(true);
+        if (delayMs > 0) {
+            const seq = ++showMoveSeq;
+            const fenAtPick = T.recommendedFen;
+            showMoveTimer = setTimeout(() => {
+                showMoveTimer = null;
+                if (seq !== showMoveSeq) return;
+                if (T.recommendedFen !== fenAtPick) return;
+                D.draw(true);
+            }, delayMs);
+        } else {
+            D.draw(true);
+        }
     }
 
     // switch to shogun-level config on the running engine.
