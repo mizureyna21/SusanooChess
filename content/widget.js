@@ -271,7 +271,7 @@
                                     <div class="info-row"><span class="info-label">ARROW COLOR</span><span class="info-value" id="info-arrow-color"><span class="color-indicator" style="background:#00f2ff;"></span><span>Cyan</span></span></div>
                                     <div class="info-row"><span class="info-label">LINES ON BOARD</span><span class="info-value" id="info-lines-mode">All 3</span></div>
                                     <div class="info-row"><span class="info-label">PLAY STYLE</span><span class="info-value highlight" id="info-play-style">Balanced</span></div>
-                                    <div class="info-row"><span class="info-label">VERSION</span><span class="info-value"><span class="info-version-badge"><span class="info-version-dot"></span>v2.0</span></span></div>
+                                    <div class="info-row"><span class="info-label">VERSION</span><span class="info-value"><span class="info-version-badge"><span class="info-version-dot"></span>v2.4</span></span></div>
                                 </div>
                             </div>
                             <div class="info-section">
