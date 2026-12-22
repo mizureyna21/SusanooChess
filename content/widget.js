@@ -240,6 +240,7 @@
                                 <span class="switch-copy"><span class="switch-title">Opening book</span><span class="switch-desc">London as White, Sicilian as Black</span></span>
                                 <span class="switch-track"><span class="switch-thumb"></span></span>
                             </button>
+                            <button class="text-btn" type="button" id="crunch-btn">${icon('play')}<span>1+0 CRUNCH — fast Auto Play</span></button>
                             <button class="text-btn" type="button" id="hide-btn">${icon('hide')}<span>Hide widget</span></button>
                         </div>
                     </div>
@@ -680,6 +681,24 @@
         const apDelayPlus = widget.querySelector('#autoplay-delay-plus');
         if (apDelayMinus) apDelayMinus.addEventListener('click', () => bumpAutoPlayDelay(-AP_DELAY_STEP));
         if (apDelayPlus) apDelayPlus.addEventListener('click', () => bumpAutoPlayDelay(AP_DELAY_STEP));
+
+        // 1+0 crunch preset: one click for time trouble — bullet
+        // preset with a 250ms thinking cap, depth ceiling 6, zero
+        // move delay, and Auto Play switched on. values persist like
+        // the manual steppers (re-picking a time preset resets the
+        // depth/movetime defaults; Auto Play itself is runtime-only
+        // and still starts OFF after a page load).
+        const crunchBtn = widget.querySelector('#crunch-btn');
+        if (crunchBtn) crunchBtn.addEventListener('click', function () {
+            T.timePreset = 'bullet10';
+            T.timeMovetime = 250;
+            T.timeDepth = 6;
+            T.autoPlayDelay = 0;
+            chrome.storage.local.set({ timePreset: 'bullet10', timeMovetime: 250, timeDepth: 6, autoPlayDelay: 0 });
+            renderAutoPlayDelay(widget);
+            applyTimeControl();
+            setAutoPlay(true, 'CRUNCH: 1+0 FAST AUTO PLAY');
+        });
 
         // opening book toggle: London as White / Sicilian as Black for
         // the first moves. persisted; the suggestion is refreshed so

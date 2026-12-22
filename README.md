@@ -231,7 +231,8 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
    - Set the search depth ceiling with the DEPTH stepper (− / +, 1–30 ply)
    - Toggle AUTO for automatic analysis
    - Turn on Auto play to have the suggested move played automatically for you
-   - Set MOVE DELAY (fixed delay before the move is played) with the − / + stepper (0–5000 ms)
+   - Set MOVE DELAY (fixed delay before the move is played) with the − / + stepper (0–5000 ms); under bullet presets the played delay is capped at 150 ms
+   - Or hit **1+0 CRUNCH** when your clock is dying: bullet preset with a 250 ms thinking cap, depth ceiling 6, zero move delay, and Auto Play on — one click, then play out the flag
    - Toggle Opening book (London as White, Sicilian as Black)
 4. Use the LINES tab to:
    - See the top 3 candidate moves + their probability bars

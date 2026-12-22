@@ -30,13 +30,22 @@
     // the delay before a move is played. with humanize on, the
     // engine's per-position think time replaces the fixed stepper
     // (it runs parallel to the arrow reveal, not on top of it);
-    // otherwise the user-configured fixed delay applies.
+    // otherwise the user-configured fixed delay applies. under a
+    // bullet time-control preset (1+0 / 2+1) the result is capped
+    // at 150ms either way — sitting on the full stepper delay when
+    // the clock is bleeding loses games on time.
     function delayMs() {
+        let ms;
         if (T.humanize && Number.isFinite(Number(T.humanThinkMs)) && Number(T.humanThinkMs) > 0) {
-            return Math.max(0, Math.min(5000, Number(T.humanThinkMs)));
+            ms = Math.max(0, Math.min(5000, Number(T.humanThinkMs)));
+        } else {
+            const v = Number(T.autoPlayDelay);
+            ms = Number.isFinite(v) ? Math.max(0, Math.min(5000, v)) : DEFAULT_DELAY_MS;
         }
-        const v = Number(T.autoPlayDelay);
-        return Number.isFinite(v) ? Math.max(0, Math.min(5000, v)) : DEFAULT_DELAY_MS;
+        const presets = window.SusanooEngine && window.SusanooEngine.TIME_PRESETS;
+        const preset = presets && presets[T.timePreset];
+        if (preset && preset.movetime && preset.movetime <= 1000) ms = Math.min(ms, 150);
+        return ms;
     }
 
     let generation = 0;         // bumped by cancel() to abort pending work
@@ -578,7 +587,7 @@
     }
 
     window.SusanooAutoPlay = {
-        tryPlay, cancel, setEnabled,
+        tryPlay, cancel, setEnabled, delayMs,
         // direct execution for tests/tools: plays `move` on the current board
         executeMove(move) {
             return execute(move, T.currentFen || null, generation);
