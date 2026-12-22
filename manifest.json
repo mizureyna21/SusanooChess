@@ -4,13 +4,13 @@
   "version": "2.3.0",
   "description": "Chess analysis with Stockfish WASM - by Susanoo",
   "permissions": ["storage", "activeTab", "debugger"],
-  "host_permissions": ["*://*.chess.com/*"],
+  "host_permissions": ["*://*.chess.com/*", "*://lichess.org/*"],
   "background": {
     "service_worker": "background/service-worker.js"
   },
   "content_scripts": [
     {
-      "matches": ["*://*.chess.com/*"],
+      "matches": ["*://*.chess.com/*", "*://lichess.org/*"],
       "css": ["content/widget.css"],
       "js": [
         "content/state.js",
@@ -44,7 +44,7 @@
   "web_accessible_resources": [
     {
       "resources": ["icons/*", "engine/*", "content/*"],
-      "matches": ["*://*.chess.com/*"],
+      "matches": ["*://*.chess.com/*", "*://lichess.org/*"],
       "use_dynamic_url": true
     }
   ]

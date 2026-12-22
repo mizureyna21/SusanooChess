@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Chrome-MV3-%234285F4" alt="Chrome Manifest V3">
 </p>
 
-A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis on chess.com. The engine runs in your browser, not on a server.
+A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis on chess.com and lichess.org. The engine runs in your browser, not on a server.
 
 ## Screenshots
 
@@ -61,7 +61,7 @@ A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis o
 3. Turn on **Developer mode** (top-right toggle)
 4. Click **Load unpacked**
 5. Select the repo folder (the one containing `manifest.json`)
-6. Go to [chess.com](https://chess.com) and start a game
+6. Go to [chess.com](https://chess.com) or [lichess.org](https://lichess.org) and start a game
 
 ## Project Structure
 
@@ -109,7 +109,7 @@ All modules share state through `window.SusanooState`. Each module also exposes 
 
 ### How It Works
 
-1. **Board detection** (`board.js`) — Read the chess.com DOM, take piece positions from CSS classes (`.piece.wk.square-51`), then build the FEN string. The side to move is guessed from the last-move highlight. Castling rights are tracked from king/rook movement during the game.
+1. **Board detection** (`board.js`) — Site-adaptive scraping behind one API. On chess.com: piece positions from CSS classes (`.piece.wk.square-51`). On lichess: chessground `<piece class="white king">` elements inside `.cg-wrap`/`<cg-board>`, squares resolved from their pixel transforms (or `cgKey`), orientation from the wrap's `orientation-*` classes. FEN building, last-move turn guessing, and castling tracking are shared. Standard chess only — variants (960, Crazyhouse) are not handled yet
 
 2. **Monitor loop** (`content.js`) — Poll the board every 100ms. Detect position changes and new games. Analysis only runs on your turn. Arrows are cleared on the opponent's turn; castling tracking is reset on a new game.
 
@@ -248,7 +248,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
 
 ## Technical Notes
 
-- **chess.com DOM changes** — their markup changes regularly. Selectors in `board.js` may need updating.
+- **Site DOM changes** — chess.com and lichess/chessground markup changes regularly. Selectors in `board.js` may need updating. On lichess, squares are derived from piece transforms, so a FEN read mid-animation can be transiently off for a poll or two before it settles
 - **CSS conflicts** — chess.com CSS is aggressive. Use `!important` in `widget.css` when needed.
 - **Blob Worker** — do not change the Worker creation pattern in `engine.js`; other approaches do not work in MV3.
 - **Load order** — `state.js` first, `content.js` last.

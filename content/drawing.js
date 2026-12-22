@@ -62,7 +62,10 @@
         overlayContainer = document.createElement('div');
         overlayContainer.className = 'susanoo-overlay';
         overlayContainer.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:100;';
-        board.style.position = board.style.position || 'relative';
+        // only force positioning when the board is static — lichess
+        // cg-board is already absolutely positioned by chessground
+        // and overriding it would break the board layout.
+        if (getComputedStyle(board).position === 'static') board.style.position = 'relative';
         board.appendChild(overlayContainer);
         return overlayContainer;
     }

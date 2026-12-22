@@ -173,6 +173,9 @@
     }
 
     function pieceEl(board, sq) {
+        // site-aware lookup lives in board.js (chess.com square
+        // classes vs lichess chessground elements)
+        if (B.pieceElAt) return B.pieceElAt(board, sq);
         const file = 'abcdefgh'.indexOf(sq[0]) + 1;
         if (file < 1) return null;
         return board.querySelector(`.piece.square-${file}${sq[1]}`);
