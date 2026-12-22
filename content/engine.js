@@ -777,10 +777,14 @@
         let ordered = orderLinesByRecommended(lines, move);
         // the picked move (e.g. an opening-book move) may not be among
         // the MultiPV lines — prepend it so it still takes the primary
-        // arrow slot instead of the engine's best line
+        // arrow slot instead of the engine's best line. its prob is
+        // null (drawing.js skips the badge) and the list is then
+        // capped at 3 so the board never shows more arrows than the
+        // MultiPV count — the LINES tab keeps all engine lines.
         if (move && !ordered.some(l => l.move === move)) {
-            ordered = [{ move, prob: 100 }].concat(ordered);
+            ordered = [{ move, prob: null }].concat(ordered);
         }
+        if (T.showAllLines && ordered.length > 3) ordered = ordered.slice(0, 3);
         let arrows = arrowsFromLines(ordered, !T.showAllLines);
 
         // fall back to the picked move if multi-PV data is missing
