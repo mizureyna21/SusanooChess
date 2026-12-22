@@ -115,14 +115,14 @@ All modules share state through `window.SusanooState`. Each module also exposes 
 
 3. **Engine analysis** (`engine.js`) — The FEN is sent to Stockfish through a Blob Worker. This Stockfish build **does not** have the `UCI_LimitStrength`/`UCI_Elo` options. So strength is controlled with the knobs that exist: `Skill Level`, `Skill Level Maximum Error`, and per-level `depth`. The rest is our own **blunder injection** (`blunderRate`) — a weaker MultiPV candidate is picked probabilistically. Level 3000 is not weakened at all.
 
-4. **Rendering** (`drawing.js`) — Highlight `div`s and SVG arrows are injected directly into the chess.com board element. They are positioned with the same percentage-based `transform` system chess.com uses for pieces.
+4. **Rendering** (`drawing.js`) — Highlight `div`s and SVG arrows are injected directly into the board element on either site, positioned with a percentage-based `transform` system relative to the board surface.
 
 5. **Widget** (`widget.js`) — Floating widget with 5 tabs (Engine, Info, Style, Lines, Eval), a draggable header, theme switching, and saved settings.
 
 ### DOM Injection Rendering
 
 The current approach injects elements directly into the board:
-- **Highlight mode**: A colored `div` positioned with `transform: translate(X%, Y%)` — the same coordinate system chess.com uses for pieces
+- **Highlight mode**: A colored `div` positioned with `transform: translate(X%, Y%)` in board-relative percentages
 - **Arrow mode**: An SVG element with an 800×800 viewBox (8 squares × 100 units each), with a glow effect and arrowhead markers
 - Elements inherit the board layout automatically, so there is no manual pixel math
 
@@ -221,7 +221,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
 
 ## Usage
 
-1. Open chess.com and start a game
+1. Open chess.com or lichess.org and start a game
 2. The widget appears in the top-right
 3. Use the ENGINE tab to:
    - Pick a mode: SAMURAI (normal), SHOGUN (stronger), ONI (placeholder)
@@ -249,7 +249,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
 ## Technical Notes
 
 - **Site DOM changes** — chess.com and lichess/chessground markup changes regularly. Selectors in `board.js` may need updating. On lichess, squares are derived from piece transforms, so a FEN read mid-animation can be transiently off for a poll or two before it settles
-- **CSS conflicts** — chess.com CSS is aggressive. Use `!important` in `widget.css` when needed.
+- **CSS conflicts** — chess.com and lichess CSS are aggressive. Use `!important` in `widget.css` when needed.
 - **Blob Worker** — do not change the Worker creation pattern in `engine.js`; other approaches do not work in MV3.
 - **Load order** — `state.js` first, `content.js` last.
 - **Turn detection** — `monitor()` in `content.js` is the single source of truth for arrow show/hide logic.
