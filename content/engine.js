@@ -195,6 +195,16 @@
     // key = multipv index, value = { score, mate, move }.
     let pvResults = {};
     let appliedMultipv = 1;
+    // pending humanized arrow reveal (see humanThinkMs): cancelled
+    // whenever a new search starts so a stale arrow never lands.
+    let showMoveTimer = null;
+    let showMoveSeq = 0;
+
+    function cancelPendingShowMove() {
+        showMoveSeq++;
+        if (showMoveTimer) { clearTimeout(showMoveTimer); showMoveTimer = null; }
+        T.humanThinkMs = 0;
+    }
 
     function startAnalyzeWatchdog() {
         clearTimeout(analyzeWatchdog);
@@ -290,6 +300,73 @@
     //      chess.com review score) because the arrow the player follows
     //      is suboptimal. fires often at low elo, rarely at high elo.
     //
+    // === HUMANIZE helpers ===
+    // deterministic per-position randomness: the same position gets
+    // the same human-like pick every time (no flickering between
+    // MultiPV updates), different positions vary naturally.
+    function seededRand(seedStr) {
+        let h = 2166136261;
+        const s = String(seedStr || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return function () {
+            h = Math.imul(h ^ (h >>> 15), 2246822507);
+            h = Math.imul(h ^ (h >>> 13), 3266489909);
+            h ^= h >>> 16;
+            return ((h >>> 0) % 100000) / 100000;
+        };
+    }
+
+    const lineCp = (l) => l.mate != null ? (l.mate > 0 ? 10000 : -10000)
+                        : (l.score != null ? l.score : 0);
+
+    // how hard a position is to get right, from the candidate scores:
+    // several near-equal lines and a tiny best-to-second gap = hard;
+    // one clear winner = easy/forced. factor scales both the error
+    // chance and the human think time.
+    function complexityOf(lines) {
+        if (!Array.isArray(lines) || lines.length < 2) return { factor: 0.3, gap: 9999, near: 1 };
+        const best = lineCp(lines[0]);
+        const gap = best - lineCp(lines[1]);
+        let near = 0;
+        for (const l of lines) if (best - lineCp(l) <= 50) near++;
+        let factor = 0.6 + near * 0.25;
+        if (gap < 30) factor += 0.5;
+        else if (gap < 80) factor += 0.3;
+        if (gap > 300) factor -= 0.35;
+        return { factor: Math.max(0.25, Math.min(1.6, factor)), gap, near };
+    }
+
+    // forced situations even weak humans find: never deliberately
+    // blunder a mating line, the only move that doesn't lose, or a
+    // clearly-best capture (the usual recapture shape).
+    function isForcedBest(lines) {
+        if (!Array.isArray(lines) || !lines.length) return false;
+        const best = lines[0];
+        if (best.mate != null) return true;
+        if (lines.length < 2) return true;
+        const gap = lineCp(best) - lineCp(lines[1]);
+        if (gap >= 700) return true;
+        if (isCapture(best.move) && gap >= 120) return true;
+        return false;
+    }
+
+    // variable think time (ms) before the suggestion lands: forced
+    // positions are answered instantly, hard positions take longer.
+    // 0 when humanize is off. jitter comes from the caller-visible
+    // seeded stream so a re-shown arrow does not re-roll the delay.
+    function humanThinkMs(lines) {
+        if (!T.humanize) return 0;
+        if (!Array.isArray(lines) || !lines.length) return 0;
+        if (isForcedBest(lines)) return 0;
+        const { factor } = complexityOf(lines);
+        const base = 250 + factor * 550; // ~390ms easy … ~1130ms hard
+        const rand = seededRand((T.analyzedFen || T.currentFen || '') + ':think');
+        return Math.round(base * (0.75 + rand() * 0.5));
+    }
+
     // `bestmove` is the fallback when there is no multi-PV data.
     function pickRecommendedMove(lines, bestmove, cfg) {
         lines = Array.isArray(lines) ? lines : [];
@@ -313,12 +390,28 @@
             }
         }
 
-        // layer 2: deliberate weakness — override with a weaker line
+        // layer 2: deliberate weakness — override with a weaker line.
+        // humanize on: contextual error model — chance scales with
+        // position complexity (never in forced spots, see
+        // isForcedBest) and the pick is seeded per position.
+        // humanize off: legacy flat blunderRate.
         const alts = lines.slice(1);
-        if (cfg && cfg.blunderRate && alts.length && Math.random() < cfg.blunderRate) {
-            // bias toward the worse (later) lines so the blunder stings
-            const idx = Math.floor(Math.pow(Math.random(), 0.7) * alts.length);
-            picked = alts[Math.min(idx, alts.length - 1)].move;
+        if (cfg && cfg.blunderRate && alts.length) {
+            if (T.humanize) {
+                if (!isForcedBest(lines)) {
+                    const { factor } = complexityOf(lines);
+                    const rate = Math.min(0.85, cfg.blunderRate * factor);
+                    const rand = seededRand(T.analyzedFen || T.currentFen || '');
+                    if (rand() < rate) {
+                        const idx = Math.floor(Math.pow(rand(), 0.7) * alts.length);
+                        picked = alts[Math.min(idx, alts.length - 1)].move;
+                    }
+                }
+            } else if (Math.random() < cfg.blunderRate) {
+                // bias toward the worse (later) lines so the blunder stings
+                const idx = Math.floor(Math.pow(Math.random(), 0.7) * alts.length);
+                picked = alts[Math.min(idx, alts.length - 1)].move;
+            }
         }
 
         return picked;
@@ -523,7 +616,25 @@
                             // record which position this recommendation belongs
                             // to, so auto play never plays a stale move.
                             T.recommendedFen = T.analyzedFen || T.currentFen || null;
-                            showMove(T.recommendedMove);
+                            // humanize: reveal after a variable think
+                            // time (book moves are familiar = instant).
+                            // the seq/fen guard drops the reveal if a
+                            // newer search superseded this position.
+                            const thinkMs = openingMove ? 0 : humanThinkMs(lines);
+                            T.humanThinkMs = thinkMs;
+                            if (thinkMs > 0) {
+                                const seq = ++showMoveSeq;
+                                const fenAtPick = T.recommendedFen;
+                                const moveAtPick = T.recommendedMove;
+                                showMoveTimer = setTimeout(() => {
+                                    showMoveTimer = null;
+                                    if (seq !== showMoveSeq) return;
+                                    if (T.recommendedFen !== fenAtPick) return;
+                                    showMove(moveAtPick);
+                                }, thinkMs);
+                            } else {
+                                showMove(T.recommendedMove);
+                            }
                         }
                         T.analyzing = false;
                         clearAnalyzeWatchdog();
@@ -617,6 +728,7 @@
             T.pendingArrows = [];
             T.arrows = [];
         }
+        cancelPendingShowMove();
         T.analyzing = true;
         T.evalOnlySearch = false;
         startAnalyzeWatchdog();
@@ -705,6 +817,7 @@
             T.pendingArrows = [];
             T.arrows = [];
         }
+        cancelPendingShowMove();
         T.analyzing = true;
         T.evalOnlySearch = true;
         startAnalyzeWatchdog();
@@ -733,6 +846,7 @@
         ELO_LEVELS, ELO_LABELS, ELO_CONFIG, SHOGUN_CONFIG, PLAY_STYLES, TIME_PRESETS,
         initEngine, setElo, analyze, showMove, applyShogunConfig, analyzeEval,
         setPlayStyle, orderLinesByRecommended, pickRecommendedMove,
+        complexityOf, isForcedBest, humanThinkMs,
         effectiveTime, effectiveDepth,
         // legacy aliases (pre-rename names)
         COMBAT_CONFIG: SHOGUN_CONFIG, applyCombatConfig: applyShogunConfig

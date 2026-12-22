@@ -29,6 +29,7 @@ A Chrome/Edge/Brave extension (Manifest V3) that shows Stockfish WASM analysis o
 - **Shogun Mode** — a stronger version of Samurai mode: deeper search and higher skill at every ELO level
 - **Time control presets** — OFF, 1+0, 2+1, 3+2, 5+0, or 10+0. A preset caps how long the engine thinks per move, so suggestions don't arrive late in fast games. You can change the ms cap manually with the − / + stepper (100 ms steps, 100–30000 range)
 - **Play style** — Balanced always takes the best move. Aggressive picks the capturing candidate, Defensive picks a non-capturing one. Controlled through Contempt and MultiPV move selection
+- **Humanize mode** (STYLE tab, on by default) — suggestions behave less like a perfect engine: a variable think time scaled by position complexity (forced moves land instantly, hard positions take longer), and contextual mistakes instead of a flat blunder rate — the deliberate-error chance rises in complex positions and is suppressed in forced ones (mating lines, only moves, clear-best captures are never blundered away). The pick is seeded per position so it stays stable while MultiPV updates
 - **Opening book** — a flexible, target-based opening preset: the London System as White, the Sicilian Defence as Black against 1.e4. Setup moves are played in turn order while legal; once the setup is complete the engine takes over again. Can be turned off in the ENGINE tab
 - **Hash table** — 16MB, or 32MB at level 3000
 - **Movetime cap at high levels** — levels 2500 and up use a per-move time cap
@@ -239,6 +240,7 @@ The `DEPTH` stepper (1–30 ply) sets the **ceiling** for search depth, and it i
    - Pick an arrow color
 5. Use the STYLE tab to:
    - Pick a play style: BALANCED, AGGRESSIVE, or DEFENSIVE
+   - Toggle Humanize (variable think time + contextual mistakes)
 6. Use the EVAL tab to:
    - Toggle the eval bar (ON/OFF)
    - Change the widget theme

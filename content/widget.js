@@ -309,6 +309,13 @@
                                     </button>
                                 </div>
                             </div>
+                            <div class="panel-footer">
+                                <button class="switch-row" type="button" id="humanize-btn" role="switch" aria-checked="true" aria-label="Humanize suggestions">
+                                    <span class="switch-icon">${icon('style')}</span>
+                                    <span class="switch-copy"><span class="switch-title">Humanize</span><span class="switch-desc">Variable think time, contextual mistakes</span></span>
+                                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -688,6 +695,20 @@
             T.currentFen = '';
         });
 
+        // humanize toggle: variable think time + contextual errors
+        // instead of the flat blunder rate. persisted; takes effect
+        // on the next recommendation (current arrows are cleared).
+        const humanizeBtn = widget.querySelector('#humanize-btn');
+        if (humanizeBtn) humanizeBtn.addEventListener('click', function () {
+            const on = this.getAttribute('aria-checked') !== 'true';
+            this.setAttribute('aria-checked', on ? 'true' : 'false');
+            T.humanize = on;
+            chrome.storage.local.set({ humanize: on });
+            showStatusNotification(on ? 'HUMANIZE: ON' : 'HUMANIZE: OFF');
+            D.clearArrows();
+            T.currentFen = '';
+        });
+
         // mode switching: samurai / shogun / oni (mutually exclusive).
         // shogun uses the stronger SHOGUN_CONFIG; oni is a placeholder.
         widget.querySelectorAll('.mode-btn').forEach((btn) => {
@@ -912,7 +933,7 @@
 
     // restore saved preferences from chrome.storage.
     function loadWidgetSettings() {
-        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'autoPlayDelay', 'openingBook', 'linesMode'], (result) => {
+        chrome.storage.local.get(['elo', 'arrowMode', 'arrowColor', 'theme', 'engineMode', 'playStyle', 'evalBar', 'timePreset', 'timeMovetime', 'timeDepth', 'autoPlayDelay', 'openingBook', 'linesMode', 'humanize'], (result) => {
             const widget = document.getElementById('susanoo-widget');
             if (!widget) return;
 
@@ -978,6 +999,13 @@
                 c.classList.toggle('active', on);
                 c.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
+
+            // restore humanize (default: on)
+            T.humanize = result.humanize !== false;
+            {
+                const humanizeBtn = widget.querySelector('#humanize-btn');
+                if (humanizeBtn) humanizeBtn.setAttribute('aria-checked', T.humanize ? 'true' : 'false');
+            }
 
             // restore opening book (default: on)
             T.openingBook = result.openingBook !== false;

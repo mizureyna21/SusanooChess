@@ -214,11 +214,12 @@
     // engine init is async (fetches WASM, creates blob worker).
     // playStyle/evalBar are loaded here (not just in the widget)
     // so they're active before the engine finishes booting.
-    chrome.storage.local.get(['arrowColor', 'elo', 'arrowMode', 'playStyle', 'evalBar', 'linesMode'], (r) => {
+    chrome.storage.local.get(['arrowColor', 'elo', 'arrowMode', 'playStyle', 'evalBar', 'linesMode', 'humanize'], (r) => {
         if (r.arrowColor) T.arrowColor = r.arrowColor;
         if (r.arrowMode) T.arrowMode = r.arrowMode;
         if (r.elo) T.currentElo = r.elo;
         if (r.playStyle && Eng.PLAY_STYLES && Eng.PLAY_STYLES[r.playStyle]) T.playStyle = r.playStyle;
+        T.humanize = r.humanize !== false;
         T.evalBar = r.evalBar !== false;
         T.showAllLines = r.linesMode !== 'best';
         Eng.initEngine();

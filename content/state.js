@@ -80,6 +80,16 @@ window.SusanooState = {
     // Eng.PLAY_STYLES. changes contempt + multipv move selection.
     playStyle: 'balanced',
 
+    // humanize (persisted, default on): makes suggestions behave
+    // less like a perfect engine — variable think time scaled by
+    // position complexity, contextual (not flat-rate) errors, and
+    // no deliberate blunders in forced situations. see
+    // pickRecommendedMove()/humanThinkMs() in engine.js.
+    humanize: true,
+    // think-time (ms) computed for the latest recommendation when
+    // humanize is on; autoplay.js uses it as its settle delay.
+    humanThinkMs: 0,
+
     // eval bar (vertical advantage bar next to the board)
     evalBar: true,         // on/off toggle (persisted)
     lastEval: null,        // latest engine eval { type:'cp'|'mate', value, whiteScore }

@@ -27,8 +27,14 @@
     const DEFAULT_DELAY_MS = 600; // settle delay before playing, if unset
     const VERIFY_MS = 2500;       // how long to wait for the FEN to change
 
-    // the user-configured fixed delay before a move is played
+    // the delay before a move is played. with humanize on, the
+    // engine's per-position think time replaces the fixed stepper
+    // (it runs parallel to the arrow reveal, not on top of it);
+    // otherwise the user-configured fixed delay applies.
     function delayMs() {
+        if (T.humanize && Number.isFinite(Number(T.humanThinkMs)) && Number(T.humanThinkMs) > 0) {
+            return Math.max(0, Math.min(5000, Number(T.humanThinkMs)));
+        }
         const v = Number(T.autoPlayDelay);
         return Number.isFinite(v) ? Math.max(0, Math.min(5000, v)) : DEFAULT_DELAY_MS;
     }
